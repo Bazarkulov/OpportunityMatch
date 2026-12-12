@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import { api, errorMessage, Opportunity, requireAuth } from "@/lib/api";
+import { deadlineLabel, isClosingSoon } from "@/lib/format";
 
 export default function Saved() {
   const router = useRouter();
@@ -36,9 +37,10 @@ export default function Saved() {
     {!loading && !error && !items.length && <div className="empty"><h2>Your shortlist is empty</h2><Link className="button" href="/feed">Explore recommendations</Link></div>}
     <section className="cards">{items.map((o) => <article className="card" key={o.id}>
       <span className="eyebrow">{o.opportunity_type || "Opportunity"}</span>
+      {o.sample && <span className="sampleBadge">Sample listing</span>}
       <h2><Link href={`/opportunities/${o.id}`}>{o.title}</Link></h2>
       <p className="organization">{o.organization}</p>
-      <div className="meta"><span>{o.location || "Location not published"}</span><span>{o.deadline || "Deadline not published"}</span></div>
+      <div className="meta"><span>{o.location || "Location not published"}</span><span className={isClosingSoon(o.deadline) ? "deadlineBadge" : ""}>{deadlineLabel(o.deadline)}</span></div>
       <div className="actions"><Link className="button secondary" href={`/opportunities/${o.id}`}>View details</Link><button onClick={() => remove(o.id)}>Remove</button></div>
     </article>)}</section>
   </main></>;

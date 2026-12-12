@@ -1,0 +1,921 @@
+[
+  {
+    "id": "sample-global-undergrad-scholarship",
+    "title": "Global Undergraduate Scholarship for International Students",
+    "organization": "Harbor City Education Foundation",
+    "opportunity_type": "Scholarship",
+    "description": "A four-year scholarship for international undergraduate students at universities in Incheon.\nOpen to bachelor's students of any major who are not citizens of South Korea.\nApplicants need a minimum GPA of 3.0/4.0 and professional English.",
+    "location": "Incheon, South Korea",
+    "remote": false,
+    "deadline": "2026-12-20",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-global-undergrad-scholarship",
+    "funding": "Full tuition + KRW 900,000 monthly stipend",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's"
+      ],
+      "accepted_majors": [],
+      "nationalities": [],
+      "excluded_nationalities": [
+        "South Korea"
+      ],
+      "minimum_gpa": 3.0,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [],
+      "preferred_skills": [],
+      "fields": [
+        "Computer Science",
+        "Engineering",
+        "Economics",
+        "Design"
+      ],
+      "keywords": [
+        "International students",
+        "Leadership"
+      ]
+    }
+  },
+  {
+    "id": "sample-central-asia-fellowship",
+    "title": "Central Asia Future Leaders Fellowship",
+    "organization": "Silk Route Leadership Institute",
+    "opportunity_type": "Fellowship",
+    "description": "A one-semester leadership and policy fellowship in Seoul.\nOpen to bachelor's and master's students who are citizens of Kazakhstan, Kyrgyzstan, Uzbekistan, Tajikistan or Turkmenistan.\nMinimum GPA 3.3/4.0; professional English required.",
+    "location": "Seoul, South Korea",
+    "remote": false,
+    "deadline": "2026-12-28",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-central-asia-fellowship",
+    "funding": "Fully funded (travel, housing, stipend)",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's"
+      ],
+      "accepted_majors": [],
+      "nationalities": [
+        "Kazakhstan",
+        "Kyrgyzstan",
+        "Uzbekistan",
+        "Tajikistan",
+        "Turkmenistan"
+      ],
+      "excluded_nationalities": null,
+      "minimum_gpa": 3.3,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [],
+      "preferred_skills": [
+        "Research",
+        "Writing"
+      ],
+      "fields": [
+        "Public Policy",
+        "Economics",
+        "Computer Science"
+      ],
+      "keywords": [
+        "Leadership",
+        "Policy",
+        "Research"
+      ]
+    }
+  },
+  {
+    "id": "sample-ai-research-internship",
+    "title": "AI Research Summer Internship",
+    "organization": "Meridian Institute of Technology",
+    "opportunity_type": "Research Internship",
+    "description": "Join a machine learning research group for ten weeks.\nOpen to bachelor's and master's students in Computer Science, Data Science, Mathematics or a related field, of any nationality.\nMinimum GPA 3.5/4.0. Required: Python and machine learning experience; computer vision and Git are a plus. Working language: English (conversational).",
+    "location": "Daejeon, South Korea",
+    "remote": false,
+    "deadline": "2027-01-10",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-ai-research-internship",
+    "funding": "Monthly stipend + dormitory",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's"
+      ],
+      "accepted_majors": [
+        "Computer Science",
+        "Data Science",
+        "Mathematics",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.5,
+      "language_requirements": {
+        "English": "Conversational"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Python",
+        "Machine Learning"
+      ],
+      "preferred_skills": [
+        "Computer Vision",
+        "Git"
+      ],
+      "fields": [
+        "Computer Science",
+        "Data Science"
+      ],
+      "keywords": [
+        "Machine Learning",
+        "Computer Vision",
+        "Research"
+      ]
+    }
+  },
+  {
+    "id": "sample-robotics-exchange-germany",
+    "title": "Robotics Exchange Semester in Germany",
+    "organization": "Rhine Technical University",
+    "opportunity_type": "Exchange Program",
+    "description": "Spend one semester in a robotics laboratory in Germany.\nOpen to bachelor's students of Engineering, Robotics or Computer Science from any country.\nMinimum GPA 3.2/4.0. Professional English and basic German are required. Python and ROS2 are required; C++ and computer vision are preferred.",
+    "location": "Aachen, Germany",
+    "remote": false,
+    "deadline": "2027-01-15",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-robotics-exchange-germany",
+    "funding": "Tuition waiver + EUR 850 monthly grant",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's"
+      ],
+      "accepted_majors": [
+        "Engineering",
+        "Robotics",
+        "Computer Science"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.2,
+      "language_requirements": {
+        "English": "Professional Fluency",
+        "German": "Basic"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Python",
+        "ROS2"
+      ],
+      "preferred_skills": [
+        "C++",
+        "Computer Vision"
+      ],
+      "fields": [
+        "Robotics",
+        "Engineering"
+      ],
+      "keywords": [
+        "Robotics",
+        "Autonomous Systems"
+      ]
+    }
+  },
+  {
+    "id": "sample-data-social-good",
+    "title": "Data Science for Social Good Fellowship",
+    "organization": "Civic Data Collaborative",
+    "opportunity_type": "Fellowship",
+    "description": "A remote twelve-week fellowship using data to support non-profit organizations.\nOpen to bachelor's, master's and doctoral students in Data Science, Computer Science, Economics, Public Policy, Mathematics or related fields, of any nationality. No GPA requirement is published.\nRequired: Python, SQL and data analysis; machine learning and writing are a plus.",
+    "location": "Remote",
+    "remote": true,
+    "deadline": "2027-01-31",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-data-social-good",
+    "funding": "USD 6,000 stipend",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's",
+        "Doctoral"
+      ],
+      "accepted_majors": [
+        "Data Science",
+        "Computer Science",
+        "Economics",
+        "Public Policy",
+        "Mathematics",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": null,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Python",
+        "SQL",
+        "Data Analysis"
+      ],
+      "preferred_skills": [
+        "Machine Learning",
+        "Writing"
+      ],
+      "fields": [
+        "Data Science",
+        "Public Policy"
+      ],
+      "keywords": [
+        "Data Analysis",
+        "Social Impact"
+      ]
+    }
+  },
+  {
+    "id": "sample-korean-language-scholarship",
+    "title": "Korean Language & Culture Scholarship",
+    "organization": "Hangang Language Institute",
+    "opportunity_type": "Scholarship",
+    "description": "Two semesters of Korean language and culture classes in Seoul.\nOpen to students at any degree level and of any major who are not citizens of South Korea.\nMinimum GPA 2.8/4.0. Applicants need basic Korean and conversational English.",
+    "location": "Seoul, South Korea",
+    "remote": false,
+    "deadline": "2027-02-15",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-korean-language-scholarship",
+    "funding": "Tuition for two semesters",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [],
+      "accepted_majors": [],
+      "nationalities": [],
+      "excluded_nationalities": [
+        "South Korea"
+      ],
+      "minimum_gpa": 2.8,
+      "language_requirements": {
+        "Korean": "Basic",
+        "English": "Conversational"
+      }
+    },
+    "matching": {
+      "required_skills": [],
+      "preferred_skills": [],
+      "fields": [],
+      "keywords": [
+        "Korean",
+        "Language",
+        "Culture"
+      ]
+    }
+  },
+  {
+    "id": "sample-environmental-fellowship",
+    "title": "Graduate Fellowship in Environmental Science",
+    "organization": "Green Coast Research Council",
+    "opportunity_type": "Fellowship",
+    "description": "A two-year fellowship for graduate research on coastal climate change.\nOpen to master's and doctoral students in Environmental Science, Biology, Chemistry, Engineering or related fields.\nMinimum GPA 3.5/4.0 and professional English. Research and data analysis experience are required.",
+    "location": "Busan, South Korea",
+    "remote": false,
+    "deadline": "2027-03-01",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-environmental-fellowship",
+    "funding": "Full tuition + KRW 1,500,000 monthly",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Master's",
+        "Doctoral"
+      ],
+      "accepted_majors": [
+        "Environmental Science",
+        "Biology",
+        "Chemistry",
+        "Engineering",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.5,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Research",
+        "Data Analysis"
+      ],
+      "preferred_skills": [
+        "Python",
+        "Writing"
+      ],
+      "fields": [
+        "Environmental Science",
+        "Biology"
+      ],
+      "keywords": [
+        "Climate",
+        "Sustainability",
+        "Research"
+      ]
+    }
+  },
+  {
+    "id": "sample-fintech-internship",
+    "title": "Fintech Summer Internship",
+    "organization": "Bayview Capital Partners",
+    "opportunity_type": "Internship",
+    "description": "A ten-week summer internship building data tools for an investment team.\nOpen to bachelor's and master's students in Finance, Economics, Computer Science or Mathematics.\nMinimum GPA 3.3/4.0 and professional English. Required: Python and SQL.",
+    "location": "Singapore",
+    "remote": false,
+    "deadline": "2027-01-20",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-fintech-internship",
+    "funding": "Paid (SGD 3,500/month)",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's"
+      ],
+      "accepted_majors": [
+        "Finance",
+        "Economics",
+        "Computer Science",
+        "Mathematics"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.3,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Python",
+        "SQL"
+      ],
+      "preferred_skills": [
+        "Data Analysis",
+        "Machine Learning"
+      ],
+      "fields": [
+        "Finance",
+        "Computer Science"
+      ],
+      "keywords": [
+        "Fintech",
+        "Quantitative Analysis"
+      ]
+    }
+  },
+  {
+    "id": "sample-cv-research-assistant",
+    "title": "Undergraduate Research Assistant, Computer Vision Lab",
+    "organization": "Yellow Sea Institute of Technology",
+    "opportunity_type": "Research",
+    "description": "A part-time research assistant position during the winter semester.\nOpen to bachelor's students in Computer Science, Engineering, Data Science or related fields.\nMinimum GPA 3.0/4.0 and conversational English. Required: Python and computer vision.",
+    "location": "Incheon, South Korea",
+    "remote": false,
+    "deadline": "2026-12-22",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-cv-research-assistant",
+    "funding": "KRW 800,000 monthly",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's"
+      ],
+      "accepted_majors": [
+        "Computer Science",
+        "Engineering",
+        "Data Science",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.0,
+      "language_requirements": {
+        "English": "Conversational"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Python",
+        "Computer Vision"
+      ],
+      "preferred_skills": [
+        "Machine Learning",
+        "Git"
+      ],
+      "fields": [
+        "Computer Science"
+      ],
+      "keywords": [
+        "Computer Vision",
+        "Deep Learning"
+      ]
+    }
+  },
+  {
+    "id": "sample-ux-design-studio",
+    "title": "UX Design Summer Studio",
+    "organization": "Northlight Design Collective",
+    "opportunity_type": "Internship",
+    "description": "A remote design internship working on real product prototypes.\nOpen to bachelor's and master's students in Design, Computer Science or related fields. No GPA requirement is published.\nRequired: Figma. User research and writing are a plus.",
+    "location": "Remote",
+    "remote": true,
+    "deadline": "2027-02-01",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-ux-design-studio",
+    "funding": "Paid",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's"
+      ],
+      "accepted_majors": [
+        "Design",
+        "Computer Science",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": null,
+      "language_requirements": {
+        "English": "Conversational"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Figma"
+      ],
+      "preferred_skills": [
+        "User Experience",
+        "Research",
+        "Writing"
+      ],
+      "fields": [
+        "Design"
+      ],
+      "keywords": [
+        "User Experience",
+        "Prototyping"
+      ]
+    }
+  },
+  {
+    "id": "sample-japan-exchange",
+    "title": "Asia-Pacific Exchange Scholarship (Japan)",
+    "organization": "Pacific Rim University Network",
+    "opportunity_type": "Exchange Program",
+    "description": "One exchange semester at a partner university in Tokyo, taught in English.\nOpen to bachelor's students of any major who are not citizens of Japan.\nMinimum GPA 3.0/4.0 and professional English. Japanese is not required.",
+    "location": "Tokyo, Japan",
+    "remote": false,
+    "deadline": "2027-03-15",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-japan-exchange",
+    "funding": "JPY 80,000 monthly + airfare",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's"
+      ],
+      "accepted_majors": [],
+      "nationalities": [],
+      "excluded_nationalities": [
+        "Japan"
+      ],
+      "minimum_gpa": 3.0,
+      "language_requirements": {
+        "English": "Professional Fluency",
+        "Japanese": "None required"
+      }
+    },
+    "matching": {
+      "required_skills": [],
+      "preferred_skills": [],
+      "fields": [
+        "Engineering",
+        "Economics",
+        "Computer Science"
+      ],
+      "keywords": [
+        "Exchange",
+        "Culture"
+      ]
+    }
+  },
+  {
+    "id": "sample-phd-ml-fellowship",
+    "title": "PhD Fellowship in Machine Learning",
+    "organization": "Aurora AI Foundation",
+    "opportunity_type": "Fellowship",
+    "description": "A three-year fellowship for doctoral research in machine learning.\nOpen to doctoral students in Computer Science, Mathematics, Data Science or related fields.\nMinimum GPA 3.7/4.0 and professional English. Required: machine learning, Python and research experience.",
+    "location": "Zurich, Switzerland",
+    "remote": false,
+    "deadline": "2027-02-28",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-phd-ml-fellowship",
+    "funding": "CHF 45,000 per year for 3 years",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Doctoral"
+      ],
+      "accepted_majors": [
+        "Computer Science",
+        "Mathematics",
+        "Data Science",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.7,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Machine Learning",
+        "Python",
+        "Research"
+      ],
+      "preferred_skills": [
+        "Writing"
+      ],
+      "fields": [
+        "Computer Science",
+        "Mathematics"
+      ],
+      "keywords": [
+        "Machine Learning",
+        "Research"
+      ]
+    }
+  },
+  {
+    "id": "sample-software-coop",
+    "title": "Software Engineering Co-op (6 months)",
+    "organization": "Maplewood Systems",
+    "opportunity_type": "Co-op",
+    "description": "A six-month paid co-op on a cloud software team.\nOpen to bachelor's students in Computer Science or Engineering.\nMinimum GPA 3.0/4.0 and professional English. Required: Java and Git; React, TypeScript and cloud computing are a plus.",
+    "location": "Toronto, Canada",
+    "remote": false,
+    "deadline": "2027-01-25",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-software-coop",
+    "funding": "CAD 28/hour",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's"
+      ],
+      "accepted_majors": [
+        "Computer Science",
+        "Engineering"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.0,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Java",
+        "Git"
+      ],
+      "preferred_skills": [
+        "React",
+        "TypeScript",
+        "Cloud Computing"
+      ],
+      "fields": [
+        "Computer Science"
+      ],
+      "keywords": [
+        "Software Development",
+        "Cloud Computing"
+      ]
+    }
+  },
+  {
+    "id": "sample-urban-policy-researchers",
+    "title": "Public Policy Young Researchers Program",
+    "organization": "Institute for Urban Futures",
+    "opportunity_type": "Research",
+    "description": "A research program on smart-city policy with rolling admissions (no fixed deadline).\nOpen to bachelor's and master's students in Public Policy, Economics or related fields.\nMinimum GPA 3.2/4.0, professional English and conversational Korean. Research and writing skills are required.",
+    "location": "Seoul, South Korea",
+    "remote": false,
+    "deadline": null,
+    "source_url": "https://example.org/opportunitymatch-sample/sample-urban-policy-researchers",
+    "funding": "KRW 1,000,000 monthly",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's"
+      ],
+      "accepted_majors": [
+        "Public Policy",
+        "Economics",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.2,
+      "language_requirements": {
+        "English": "Professional Fluency",
+        "Korean": "Conversational"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Research",
+        "Writing"
+      ],
+      "preferred_skills": [
+        "Data Analysis"
+      ],
+      "fields": [
+        "Public Policy",
+        "Economics"
+      ],
+      "keywords": [
+        "Urban Planning",
+        "Smart City"
+      ]
+    }
+  },
+  {
+    "id": "sample-stem-merit-scholarship",
+    "title": "Merit Scholarship for STEM Students",
+    "organization": "Bright Horizons Trust",
+    "opportunity_type": "Scholarship",
+    "description": "A one-time merit award for undergraduate STEM students worldwide.\nOpen to bachelor's students in Computer Science, Engineering, Mathematics, Physics, Chemistry, Biology or Data Science.\nMinimum GPA 3.5/4.0. Language requirements are not published.",
+    "location": "Any country (online application)",
+    "remote": true,
+    "deadline": "2027-01-05",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-stem-merit-scholarship",
+    "funding": "USD 5,000 one-time award",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's"
+      ],
+      "accepted_majors": [
+        "Computer Science",
+        "Engineering",
+        "Mathematics",
+        "Physics",
+        "Chemistry",
+        "Biology",
+        "Data Science"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.5,
+      "language_requirements": null
+    },
+    "matching": {
+      "required_skills": [],
+      "preferred_skills": [],
+      "fields": [
+        "Computer Science",
+        "Engineering",
+        "Mathematics",
+        "Physics"
+      ],
+      "keywords": [
+        "STEM",
+        "Merit"
+      ]
+    }
+  },
+  {
+    "id": "sample-biotech-internship",
+    "title": "Biotech Lab Summer Internship",
+    "organization": "Coastal Biosciences",
+    "opportunity_type": "Internship",
+    "description": "A summer internship in a biotechnology research laboratory.\nOpen to bachelor's and master's students in Biology, Chemistry or related fields who are United States citizens.\nMinimum GPA 3.0/4.0 and professional English. Laboratory research experience is required.",
+    "location": "Boston, United States",
+    "remote": false,
+    "deadline": "2027-02-10",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-biotech-internship",
+    "funding": "Paid (USD 25/hour)",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's"
+      ],
+      "accepted_majors": [
+        "Biology",
+        "Chemistry",
+        "Related fields"
+      ],
+      "nationalities": [
+        "United States"
+      ],
+      "excluded_nationalities": null,
+      "minimum_gpa": 3.0,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Research"
+      ],
+      "preferred_skills": [
+        "Data Analysis",
+        "Python"
+      ],
+      "fields": [
+        "Biology",
+        "Chemistry"
+      ],
+      "keywords": [
+        "Biotechnology",
+        "Lab Research"
+      ]
+    }
+  },
+  {
+    "id": "sample-climate-hackathon-fellowship",
+    "title": "Climate Tech Hackathon Fellowship",
+    "organization": "Open Planet Labs",
+    "opportunity_type": "Fellowship",
+    "description": "An eight-week remote fellowship that ends with a climate-tech hackathon.\nOpen to students at any degree level, of any major and nationality. No GPA requirement is published.\nConversational English and Python are required.",
+    "location": "Remote",
+    "remote": true,
+    "deadline": "2026-12-31",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-climate-hackathon-fellowship",
+    "funding": "USD 1,500 stipend + mentorship",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [],
+      "accepted_majors": [],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": null,
+      "language_requirements": {
+        "English": "Conversational"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Python"
+      ],
+      "preferred_skills": [
+        "Data Analysis",
+        "Machine Learning",
+        "JavaScript"
+      ],
+      "fields": [
+        "Environmental Science",
+        "Computer Science"
+      ],
+      "keywords": [
+        "Climate",
+        "Hackathon"
+      ]
+    }
+  },
+  {
+    "id": "sample-economics-research-internship",
+    "title": "Economics Research Internship",
+    "organization": "Lakeside Economic Research Institute",
+    "opportunity_type": "Research Internship",
+    "description": "A research internship supporting macroeconomic forecasting projects.\nOpen to master's and doctoral students in Economics, Finance or Mathematics.\nMinimum GPA 3.4/4.0 and professional English. Research and data analysis experience are required.",
+    "location": "Singapore",
+    "remote": false,
+    "deadline": "2027-03-31",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-economics-research-internship",
+    "funding": "Paid",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Master's",
+        "Doctoral"
+      ],
+      "accepted_majors": [
+        "Economics",
+        "Finance",
+        "Mathematics"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.4,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Research",
+        "Data Analysis"
+      ],
+      "preferred_skills": [
+        "Python",
+        "Writing"
+      ],
+      "fields": [
+        "Economics",
+        "Finance"
+      ],
+      "keywords": [
+        "Macroeconomics",
+        "Research"
+      ]
+    }
+  },
+  {
+    "id": "sample-robotics-startup-internship",
+    "title": "Robotics Startup Engineering Internship",
+    "organization": "Tidewater Robotics",
+    "opportunity_type": "Internship",
+    "description": "Build software for warehouse robots at an early-stage startup.\nOpen to bachelor's and master's students in Computer Science, Engineering, Robotics or related fields. No GPA requirement is published.\nProfessional English required. Required: Python and C++; ROS2 and computer vision are a plus.",
+    "location": "Incheon, South Korea",
+    "remote": false,
+    "deadline": "2027-01-12",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-robotics-startup-internship",
+    "funding": "KRW 2,200,000 monthly",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's",
+        "Master's"
+      ],
+      "accepted_majors": [
+        "Computer Science",
+        "Engineering",
+        "Robotics",
+        "Related fields"
+      ],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": null,
+      "language_requirements": {
+        "English": "Professional Fluency"
+      }
+    },
+    "matching": {
+      "required_skills": [
+        "Python",
+        "C++"
+      ],
+      "preferred_skills": [
+        "ROS2",
+        "Computer Vision"
+      ],
+      "fields": [
+        "Robotics",
+        "Engineering"
+      ],
+      "keywords": [
+        "Robotics",
+        "Startup"
+      ]
+    }
+  },
+  {
+    "id": "sample-expired-research-grant",
+    "title": "Autumn Undergraduate Research Grant",
+    "organization": "Harbor City Education Foundation",
+    "opportunity_type": "Scholarship",
+    "description": "A research grant whose deadline has passed. It is kept to show that expired listings are hidden automatically.\nOpen to bachelor's students of any major. Minimum GPA 3.0/4.0.",
+    "location": "Incheon, South Korea",
+    "remote": false,
+    "deadline": "2026-11-30",
+    "source_url": "https://example.org/opportunitymatch-sample/sample-expired-research-grant",
+    "funding": "KRW 3,000,000 research grant",
+    "sample": true,
+    "eligibility": {
+      "degree_levels": [
+        "Bachelor's"
+      ],
+      "accepted_majors": [],
+      "nationalities": [],
+      "excluded_nationalities": [],
+      "minimum_gpa": 3.0,
+      "language_requirements": {}
+    },
+    "matching": {
+      "required_skills": [],
+      "preferred_skills": [],
+      "fields": [
+        "Engineering"
+      ],
+      "keywords": [
+        "Research"
+      ]
+    }
+  }
+]

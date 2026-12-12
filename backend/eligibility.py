@@ -1,84 +1,205 @@
-"""Three-state deterministic eligibility, independent of relevance scoring."""
+"""Step 1 of matching: can this student apply? (rule-based, independent of the relevance score)
+
+Each rule returns pass, fail or unknown:
+  * any fail            -> "ineligible"
+  * otherwise any unknown -> "uncertain"   (missing information never counts against the student)
+  * otherwise           -> "eligible"
+"""
 from __future__ import annotations
+
 import re
 from typing import Any
+
 from backend.normalization import FIELDS, RELATED_FIELDS
 
 PROFICIENCY_LEVELS = {"none required": 0, "basic": 1, "conversational": 2, "professional fluency": 3, "native": 4}
-# Profiles are typed by hand, so "Bachelor", "bachelors", "BS" and "B.Sc." must all mean the same degree.
-DEGREE_CODES = {"bs": "Bachelor's", "bsc": "Bachelor's", "ba": "Bachelor's", "beng": "Bachelor's", "ms": "Master's", "msc": "Master's", "ma": "Master's", "meng": "Master's", "mba": "Master's", "phd": "Doctoral", "dphil": "Doctoral"}
-MAJOR_ALIASES = {"cs": "Computer Science", "comp sci": "Computer Science", "computer sciences": "Computer Science", "computer science and engineering": "Computer Science", "software engineering": "Computer Science", "ds": "Data Science", "data analytics": "Data Science", "math": "Mathematics", "maths": "Mathematics", "applied mathematics": "Mathematics", "econ": "Economics", "economy": "Economics"}
-def _get(value: Any, name: str): return value.get(name) if isinstance(value, dict) else getattr(value, name, None)
-def _norm(value: str) -> str: return value.strip().casefold()
+
+# Profiles are typed by people, so "Bachelor", "bachelors", "BS" and "B.Sc." must mean the same thing.
+DEGREE_CODES = {
+    "bs": "Bachelor's", "bsc": "Bachelor's", "ba": "Bachelor's", "beng": "Bachelor's",
+    "ms": "Master's", "msc": "Master's", "ma": "Master's", "meng": "Master's", "mba": "Master's",
+    "phd": "Doctoral", "dphil": "Doctoral",
+}
+MAJOR_ALIASES = {
+    "cs": "Computer Science", "comp sci": "Computer Science", "computer sciences": "Computer Science",
+    "computer science and engineering": "Computer Science", "software engineering": "Computer Science",
+    "ds": "Data Science", "data analytics": "Data Science",
+    "math": "Mathematics", "maths": "Mathematics", "applied mathematics": "Mathematics",
+    "econ": "Economics", "economy": "Economics",
+}
+COUNTRY_ALIASES = {
+    "korea": "south korea", "republic of korea": "south korea", "korean": "south korea", "south korean": "south korea",
+    "usa": "united states", "us": "united states", "united states of america": "united states", "american": "united states",
+    "uk": "united kingdom", "great britain": "united kingdom", "british": "united kingdom",
+    "kazakhstani": "kazakhstan", "kazakh": "kazakhstan", "uzbek": "uzbekistan", "kyrgyz": "kyrgyzstan",
+    "chinese": "china", "japanese": "japan", "indian": "india", "german": "germany", "vietnamese": "vietnam",
+}
+
+
+# --- Small helpers ------------------------------------------------------------------------------
+
+def _get(value: Any, name: str) -> Any:
+    """Read a field from an ORM object or a plain dict (tests use dicts)."""
+    return value.get(name) if isinstance(value, dict) else getattr(value, name, None)
+
+
+def _norm(value: str) -> str:
+    return re.sub(r"\s+", " ", value.strip().casefold())
+
+
+def _no_restriction(values: list[str]) -> bool:
+    return not values or any(_norm(x) == "any" for x in values)
+
 
 def canonical_degree(value: str | None) -> str | None:
     """Map a free-text degree to Bachelor's / Master's / Doctoral, or None when unrecognized."""
     letters = re.sub(r"[^a-z]", "", (value or "").casefold())
-    if not letters: return None
-    if "bachelor" in letters or "undergrad" in letters: return "Bachelor's"
-    if "master" in letters: return "Master's"
-    if "doctor" in letters or "phd" in letters: return "Doctoral"
+    if not letters:
+        return None
+    if "bachelor" in letters or "undergrad" in letters:
+        return "Bachelor's"
+    if "master" in letters:
+        return "Master's"
+    if "doctor" in letters or "phd" in letters:
+        return "Doctoral"
     return DEGREE_CODES.get(letters.removesuffix("degree"))
 
+
 def canonical_major(value: str | None) -> str | None:
-    """Map a free-text major to one of the published FIELDS, or None when unrecognized."""
-    normalized = re.sub(r"\s+", " ", (value or "").strip().casefold())
-    if normalized in MAJOR_ALIASES: return MAJOR_ALIASES[normalized]
+    """Map a free-text major to one of FIELDS, or None when unrecognized."""
+    normalized = _norm(value or "")
+    if normalized in MAJOR_ALIASES:
+        return MAJOR_ALIASES[normalized]
     return next((field for field in FIELDS if field.casefold() == normalized), None)
+
+
+def canonical_country(value: str) -> str:
+    normalized = _norm(value)
+    return COUNTRY_ALIASES.get(normalized, normalized)
+
+
+class _Result:
+    def __init__(self) -> None:
+        self.passed: list[str] = []
+        self.failed: list[str] = []
+        self.unknown: list[str] = []
+
+    def check(self, ok: bool, success: str, failure: str) -> None:
+        (self.passed if ok else self.failed).append(success if ok else failure)
+
+
+# --- The five rules -----------------------------------------------------------------------------
+
+def _check_degree(student: Any, opportunity: Any, result: _Result) -> None:
+    degree, required = _get(student, "degree_level"), _get(opportunity, "degree_requirements")
+    if required is None:
+        result.unknown.append("Degree requirements were not published.")
+    elif _no_restriction(required):
+        result.passed.append("No degree restriction was published.")
+    elif not degree:
+        result.unknown.append("Your degree level is missing from your profile.")
+    elif canonical_degree(degree) is None:
+        result.unknown.append(f"Degree level '{degree}' could not be compared with {required}.")
+    else:
+        accepted = {canonical_degree(x) or _norm(x) for x in required}
+        result.check(canonical_degree(degree) in accepted,
+                     f"Degree level {degree} is accepted.", f"Degree level {degree} is not among {required}.")
+
 
 def _major_matches(major: str, required: set[str]) -> bool:
     canonical = canonical_major(major)
-    if canonical and canonical.casefold() in required: return True
+    if canonical and canonical.casefold() in required:
+        return True
     # "Mechanical Engineering" satisfies a broad "Engineering" requirement.
     return "engineering" in required and "engineering" in major.casefold()
 
-def evaluate_eligibility(student: Any, opportunity: Any) -> dict[str, Any]:
-    passed: list[str] = []; failed: list[str] = []; unknown: list[str] = []
-    def record(condition: bool | None, success: str, failure: str, missing: str) -> None:
-        (passed if condition is True else failed if condition is False else unknown).append(success if condition is True else failure if condition is False else missing)
-    degree, degrees = _get(student, "degree_level"), _get(opportunity, "degree_requirements")
-    if degrees is None: record(None, "", "", "Degree requirements were not published.")
-    elif not degrees or any(_norm(x) == "any" for x in degrees): record(True, "No degree restriction was published.", "", "")
-    elif not degree: record(None, "", "", "Student degree level is missing.")
-    elif canonical_degree(degree) is None: record(None, "", "", f"Degree level '{degree}' could not be compared with {degrees}.")
-    else:
-        accepted = {canonical_degree(x) or _norm(x) for x in degrees}
-        record(canonical_degree(degree) in accepted, f"Degree level {degree} is accepted.", f"Degree level {degree} is not among {degrees}.", "")
-    major, majors = _get(student, "major"), _get(opportunity, "major_requirements")
-    if majors is None: record(None, "", "", "Major or field requirements were not published.")
-    elif not majors or any(_norm(x) == "any" for x in majors): record(True, "No major restriction was published.", "", "")
-    elif not major: record(None, "", "", "Student major is missing.")
-    else:
-        named = [x for x in majors if x != RELATED_FIELDS]
-        if _major_matches(major, {_norm(x) for x in named}): record(True, f"Major {major} is accepted.", "", "")
-        elif RELATED_FIELDS in majors: record(None, "", "", f"Major {major} is not listed in {named}, but the listing also accepts related fields.")
-        elif canonical_major(major) is None: record(None, "", "", f"Major '{major}' could not be compared with {named}.")
-        else: record(False, "", f"Major {major} is not among {named}.", "")
-    nationality, nationalities = _get(student, "nationality"), _get(opportunity, "nationality_restrictions")
-    if nationalities is None: record(None, "", "", "Nationality eligibility was not published.")
-    elif not nationalities or any(_norm(x) == "any" for x in nationalities): record(True, "No nationality restriction was published.", "", "")
-    elif not nationality: record(None, "", "", "Student nationality is missing.")
-    else: record(_norm(nationality) in {_norm(x) for x in nationalities}, f"Nationality {nationality} is accepted.", f"Nationality {nationality} is not among {nationalities}.", "")
-    minimum, required_scale = _get(opportunity, "minimum_gpa"), _get(opportunity, "gpa_scale")
-    student_gpa, student_scale = _get(student, "gpa"), _get(student, "gpa_scale")
-    if minimum is None: record(None, "", "", "Minimum GPA was not published.")
-    elif student_gpa is None or student_scale is None: record(None, "", "", "Student GPA or GPA scale is missing.")
-    else:
-        normalized, threshold = student_gpa / student_scale, minimum / (required_scale or 4.0)
-        record(normalized >= threshold, f"Normalized GPA {normalized:.1%} meets the {threshold:.1%} minimum.", f"Normalized GPA {normalized:.1%} is below the {threshold:.1%} minimum.", "")
-    requirements, languages = _get(opportunity, "language_requirements"), _get(student, "languages") or {}
-    if requirements is None: record(None, "", "", "Language requirements were not published.")
-    elif not requirements: record(True, "No language restriction was published.", "", "")
-    else:
-        student_languages = {_norm(k): v for k, v in languages.items()}
-        for language, required in requirements.items():
-            actual, needed = student_languages.get(_norm(language)), PROFICIENCY_LEVELS.get(_norm(required))
-            if needed is None: record(None, "", "", f"Published {language} level '{required}' is not recognized.")
-            elif needed == 0: record(True, f"{language} is not required.", "", "")
-            elif actual is None: record(False, "", f"Required {language} ({required}) is not listed in the profile.", "")
-            else:
-                actual_rank = PROFICIENCY_LEVELS.get(_norm(actual))
-                record(None if actual_rank is None else actual_rank >= needed, f"{language} level {actual} meets {required}.", f"{language} level {actual} is below {required}.", f"Student {language} level '{actual}' is not recognized.")
-    return {"status": "ineligible" if failed else "uncertain" if unknown else "eligible", "passed": passed, "failed": failed, "unknown": unknown}
 
-def check_eligibility(student: Any, opportunity: Any) -> dict[str, Any]: return evaluate_eligibility(student, opportunity)
+def _check_major(student: Any, opportunity: Any, result: _Result) -> None:
+    major, required = _get(student, "major"), _get(opportunity, "major_requirements")
+    if required is None:
+        result.unknown.append("Major or field requirements were not published.")
+        return
+    if _no_restriction(required):
+        result.passed.append("No major restriction was published.")
+        return
+    if not major:
+        result.unknown.append("Your major is missing from your profile.")
+        return
+    named = [x for x in required if x != RELATED_FIELDS]
+    if _major_matches(major, {_norm(x) for x in named}):
+        result.passed.append(f"Major {major} is accepted.")
+    elif RELATED_FIELDS in required:
+        result.unknown.append(f"Major {major} is not listed in {named}, but the listing also accepts related fields.")
+    elif canonical_major(major) is None:
+        result.unknown.append(f"Major '{major}' could not be compared with {named}.")
+    else:
+        result.failed.append(f"Major {major} is not among {named}.")
+
+
+def _check_nationality(student: Any, opportunity: Any, result: _Result) -> None:
+    nationality = _get(student, "nationality")
+    allowed, excluded = _get(opportunity, "nationality_restrictions"), _get(opportunity, "excluded_nationalities")
+    if allowed is None and excluded is None:
+        result.unknown.append("Nationality eligibility was not published.")
+        return
+    if allowed is not None and _no_restriction(allowed) and not excluded:
+        result.passed.append("No nationality restriction was published.")
+        return
+    if not nationality:
+        result.unknown.append("Your nationality is missing from your profile.")
+        return
+    country = canonical_country(nationality)
+    if excluded and country in {canonical_country(x) for x in excluded}:
+        result.failed.append(f"Applicants from {nationality} are not eligible.")
+    elif allowed and not _no_restriction(allowed) and country not in {canonical_country(x) for x in allowed}:
+        result.failed.append(f"Nationality {nationality} is not among {allowed}.")
+    else:
+        result.passed.append(f"Nationality {nationality} is accepted.")
+
+
+def _check_gpa(student: Any, opportunity: Any, result: _Result) -> None:
+    minimum = _get(opportunity, "minimum_gpa")
+    gpa, scale = _get(student, "gpa"), _get(student, "gpa_scale")
+    if minimum is None:
+        result.unknown.append("Minimum GPA was not published.")
+    elif gpa is None or scale is None:
+        result.unknown.append("Your GPA or GPA scale is missing from your profile.")
+    else:
+        # Compare percentages so a 4.5 scale and a 4.0 scale can be compared fairly.
+        normalized, threshold = gpa / scale, minimum / (_get(opportunity, "gpa_scale") or 4.0)
+        result.check(normalized >= threshold,
+                     f"Normalized GPA {normalized:.1%} meets the {threshold:.1%} minimum.",
+                     f"Normalized GPA {normalized:.1%} is below the {threshold:.1%} minimum.")
+
+
+def _check_languages(student: Any, opportunity: Any, result: _Result) -> None:
+    required = _get(opportunity, "language_requirements")
+    if required is None:
+        result.unknown.append("Language requirements were not published.")
+        return
+    if not required:
+        result.passed.append("No language restriction was published.")
+        return
+    spoken = {_norm(name): level for name, level in (_get(student, "languages") or {}).items()}
+    for language, level_needed in required.items():
+        needed = PROFICIENCY_LEVELS.get(_norm(level_needed))
+        actual = spoken.get(_norm(language))
+        if needed is None:
+            result.unknown.append(f"Published {language} level '{level_needed}' is not recognized.")
+        elif needed == 0:
+            result.passed.append(f"{language} is not required.")
+        elif actual is None:
+            result.failed.append(f"Required {language} ({level_needed}) is not listed in your profile.")
+        elif PROFICIENCY_LEVELS.get(_norm(actual)) is None:
+            result.unknown.append(f"Your {language} level '{actual}' is not recognized.")
+        else:
+            result.check(PROFICIENCY_LEVELS[_norm(actual)] >= needed,
+                         f"{language} level {actual} meets {level_needed}.", f"{language} level {actual} is below {level_needed}.")
+
+
+def evaluate_eligibility(student: Any, opportunity: Any) -> dict[str, Any]:
+    result = _Result()
+    for rule in (_check_degree, _check_major, _check_nationality, _check_gpa, _check_languages):
+        rule(student, opportunity, result)
+    status = "ineligible" if result.failed else "uncertain" if result.unknown else "eligible"
+    return {"status": status, "passed": result.passed, "failed": result.failed, "unknown": result.unknown}

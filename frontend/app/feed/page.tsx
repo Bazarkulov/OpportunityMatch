@@ -5,6 +5,7 @@ import Nav from "@/components/Nav";
 import OpportunityCard from "@/components/OpportunityCard";
 import { api, ApiError, errorMessage, Recommendation, requireAuth } from "@/lib/api";
 type SortOrder = "relevance" | "newest" | "deadline";
+const PAGE_SIZE = 30;
 
 export default function Feed() {
   const router = useRouter();
@@ -23,7 +24,7 @@ export default function Feed() {
   useEffect(() => {
     requireAuth(router);
     // Ineligible listings are loaded too, so the user can see why they are not shown by default.
-    api<Recommendation[]>("/api/recommendations?include_ineligible=true&limit=200")
+    api<Recommendation[]>("/api/recommendations?include_ineligible=true&limit=500")
       .then(setItems)
       .catch((err) => {
         if (err instanceof ApiError && err.status === 409) setNeedsProfile(true);
@@ -82,6 +83,11 @@ export default function Feed() {
       });
   }, [items, search, skill, location, type, deadlineWindow, status, sort]);
 
+  // Paging restarts at the first page whenever the filters or the sort order change.
+  const filterKey = [search, skill, location, type, deadlineWindow, status, sort].join("|");
+  const [paging, setPaging] = useState({ key: filterKey, visible: PAGE_SIZE });
+  const visible = paging.key === filterKey ? paging.visible : PAGE_SIZE;
+
   function updateSaved(id: string, saved: boolean) {
     setItems((current) => current.map((item) =>
       item.opportunity.id === id ? { ...item, opportunity: { ...item.opportunity, saved } } : item,
@@ -105,7 +111,7 @@ export default function Feed() {
         <div className="pageTitle">
           <span className="eyebrow">Personalized discovery</span>
           <h1>Opportunities worth your attention.</h1>
-          <p>Ranked from real public listings. Uncertain eligibility is shown—not hidden.</p>
+          <p>Ranked from public job boards and curated scholarships. Uncertain eligibility is shown, not hidden.</p>
         </div>
 
         {!loading && !error && items.length > 0 && (
@@ -170,8 +176,15 @@ export default function Feed() {
         {!loading && !error && !needsProfile && items.length === 0 && <div className="empty"><h2>No current matches yet</h2><p>Refresh the opportunity collection, or broaden your profile preferences.</p></div>}
         {!loading && !error && items.length > 0 && filteredItems.length === 0 && <div className="empty filterEmpty"><h2>No opportunities match these filters</h2><p>Try removing a filter to see more recommendations.</p><button className="secondary" onClick={clearFilters}>Clear filters</button></div>}
         <section className="cards">
-          {filteredItems.map((item) => <OpportunityCard key={item.opportunity.id} item={item} onSavedChange={(saved) => updateSaved(item.opportunity.id, saved)} />)}
+          {filteredItems.slice(0, visible).map((item) => <OpportunityCard key={item.opportunity.id} item={item} onSavedChange={(saved) => updateSaved(item.opportunity.id, saved)} />)}
         </section>
+        {filteredItems.length > visible && (
+          <div className="showMore">
+            <button className="secondary" onClick={() => setPaging({ key: filterKey, visible: visible + PAGE_SIZE })}>
+              Show more ({filteredItems.length - visible} left)
+            </button>
+          </div>
+        )}
       </main>
     </>
   );

@@ -1,94 +1,149 @@
-"""Relational persistence models, portable across SQLite and PostgreSQL."""
+"""Database tables (PostgreSQL).
+
+Requirement columns use NULL and [] with different meanings:
+  NULL -> the listing did not publish this requirement (eligibility becomes "uncertain")
+  []   -> the listing explicitly has no restriction
+"""
 from __future__ import annotations
+
 from datetime import date, datetime, timezone
 from uuid import uuid4
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
-from sqlalchemy import JSON
+
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from backend.database import Base
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
+
+def new_id() -> str:
+    return str(uuid4())
+
+
+def uuid_primary_key() -> Mapped[str]:
+    return mapped_column(UUID(as_uuid=False), primary_key=True, default=new_id)
+
+
+def timestamp(**kwargs) -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), default=utcnow, **kwargs)
+
+
 class User(Base):
     __tablename__ = "users"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+
+    id: Mapped[str] = uuid_primary_key()
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    profile: Mapped["StudentProfile | None"] = relationship(back_populates="user", cascade="all, delete-orphan", uselist=False)
+    created_at: Mapped[datetime] = timestamp()
+
+    profile: Mapped[StudentProfile | None] = relationship(back_populates="user", cascade="all, delete-orphan", uselist=False)
+
 
 class StudentProfile(Base):
     __tablename__ = "student_profiles"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    __table_args__ = (
+        CheckConstraint("gpa_scale IS NULL OR gpa_scale > 0", name="ck_profile_gpa_scale_positive"),
+        CheckConstraint("gpa IS NULL OR (gpa >= 0 AND gpa_scale IS NOT NULL AND gpa <= gpa_scale)", name="ck_profile_gpa_within_scale"),
+    )
+
+    id: Mapped[str] = uuid_primary_key()
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
-    degree_level: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    university: Mapped[str | None] = mapped_column(String(250), nullable=True)
-    major: Mapped[str | None] = mapped_column(String(160), nullable=True)
-    academic_year: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    nationality: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    gpa: Mapped[float | None] = mapped_column(Float, nullable=True)
-    gpa_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
-    languages: Mapped[dict] = mapped_column(JSON, default=dict)
-    skills: Mapped[list] = mapped_column(JSON, default=list)
-    interests: Mapped[list] = mapped_column(JSON, default=list)
-    preferred_opportunity_types: Mapped[list] = mapped_column(JSON, default=list)
-    preferred_locations: Mapped[list] = mapped_column(JSON, default=list)
-    remote_preference: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    extra_data: Mapped[dict] = mapped_column(JSON, default=dict)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    degree_level: Mapped[str | None] = mapped_column(String(80))
+    university: Mapped[str | None] = mapped_column(String(250))
+    major: Mapped[str | None] = mapped_column(String(160))
+    academic_year: Mapped[str | None] = mapped_column(String(80))
+    nationality: Mapped[str | None] = mapped_column(String(100))
+    gpa: Mapped[float | None] = mapped_column(Float)
+    gpa_scale: Mapped[float | None] = mapped_column(Float)
+    languages: Mapped[dict] = mapped_column(JSONB, default=dict)  # {"English": "Professional Fluency"}
+    skills: Mapped[list] = mapped_column(JSONB, default=list)
+    interests: Mapped[list] = mapped_column(JSONB, default=list)
+    preferred_opportunity_types: Mapped[list] = mapped_column(JSONB, default=list)
+    preferred_locations: Mapped[list] = mapped_column(JSONB, default=list)
+    remote_preference: Mapped[bool | None] = mapped_column(Boolean)  # None = no preference
+    extra_data: Mapped[dict] = mapped_column(JSONB, default=dict)
+    updated_at: Mapped[datetime] = timestamp(onupdate=utcnow)
+
     user: Mapped[User] = relationship(back_populates="profile")
+
 
 class Opportunity(Base):
     __tablename__ = "opportunities"
-    __table_args__ = (UniqueConstraint("source", "external_id", name="uq_opportunity_source_external"),)
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    external_id: Mapped[str] = mapped_column(String(250))
-    fingerprint: Mapped[str] = mapped_column(String(64), index=True)
+    __table_args__ = (
+        UniqueConstraint("source", "external_id", name="uq_opportunity_source_external"),
+        CheckConstraint("minimum_gpa IS NULL OR minimum_gpa >= 0", name="ck_opportunity_minimum_gpa"),
+        Index("ix_opportunities_active_deadline", "active", "deadline"),
+    )
+
+    id: Mapped[str] = uuid_primary_key()
+    external_id: Mapped[str] = mapped_column(String(250))  # the id used by the source
+    fingerprint: Mapped[str] = mapped_column(String(64), index=True)  # sha256 of organization|title|location
     title: Mapped[str] = mapped_column(String(500))
     organization: Mapped[str] = mapped_column(String(300))
     description: Mapped[str] = mapped_column(Text)
-    opportunity_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    source: Mapped[str] = mapped_column(String(120), index=True)
+    opportunity_type: Mapped[str | None] = mapped_column(String(100))
+    source: Mapped[str] = mapped_column(String(120), index=True)  # e.g. "greenhouse:figma", "curated"
     source_url: Mapped[str] = mapped_column(Text)
-    location: Mapped[str | None] = mapped_column(String(300), nullable=True)
-    remote: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
-    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    funding_status: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    degree_requirements: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    major_requirements: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    nationality_restrictions: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    minimum_gpa: Mapped[float | None] = mapped_column(Float, nullable=True)
-    gpa_scale: Mapped[float | None] = mapped_column(Float, nullable=True)
-    language_requirements: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    required_skills: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    preferred_skills: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    fields: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    keywords: Mapped[list | None] = mapped_column(JSON, nullable=True)
-    raw_source_text: Mapped[str] = mapped_column(Text)
-    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    last_verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    sample: Mapped[bool] = mapped_column(Boolean, default=False)  # demonstration data, not a real listing
+    location: Mapped[str | None] = mapped_column(String(300))
+    remote: Mapped[bool | None] = mapped_column(Boolean)
+    deadline: Mapped[date | None] = mapped_column(Date)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    discovered_at: Mapped[datetime] = timestamp()
+    funding_status: Mapped[str | None] = mapped_column(String(200))
+
+    # Eligibility requirements (see module docstring for NULL vs []).
+    degree_requirements: Mapped[list | None] = mapped_column(JSONB)
+    major_requirements: Mapped[list | None] = mapped_column(JSONB)
+    nationality_restrictions: Mapped[list | None] = mapped_column(JSONB)  # nationalities that may apply
+    excluded_nationalities: Mapped[list | None] = mapped_column(JSONB)  # nationalities that may not apply
+    minimum_gpa: Mapped[float | None] = mapped_column(Float)
+    gpa_scale: Mapped[float | None] = mapped_column(Float)
+    language_requirements: Mapped[dict | None] = mapped_column(JSONB)
+
+    # Matching signals.
+    required_skills: Mapped[list | None] = mapped_column(JSONB)
+    preferred_skills: Mapped[list | None] = mapped_column(JSONB)
+    fields: Mapped[list | None] = mapped_column(JSONB)
+    keywords: Mapped[list | None] = mapped_column(JSONB)
+
+    raw_source_text: Mapped[str] = mapped_column(Text)  # kept so extraction can be audited
+    collected_at: Mapped[datetime] = timestamp()
+    last_verified_at: Mapped[datetime] = timestamp()
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
 
+
 class SavedOpportunity(Base):
+    """Junction table for the many-to-many relation between users and opportunities."""
     __tablename__ = "saved_opportunities"
     __table_args__ = (UniqueConstraint("user_id", "opportunity_id", name="uq_saved_user_opportunity"),)
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+
+    id: Mapped[str] = uuid_primary_key()
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     opportunity_id: Mapped[str] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = timestamp()
+
     opportunity: Mapped[Opportunity] = relationship()
 
+
 class CollectionRun(Base):
+    """Audit log of one `python -m backend.collect` run."""
     __tablename__ = "collection_runs"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'completed', 'partial', 'failed')", name="ck_collection_run_status"),
+    )
+
+    id: Mapped[str] = uuid_primary_key()
+    started_at: Mapped[datetime] = timestamp()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(30), default="running")
-    sources_succeeded: Mapped[int] = mapped_column(default=0)
-    sources_failed: Mapped[int] = mapped_column(default=0)
-    records_seen: Mapped[int] = mapped_column(default=0)
-    records_upserted: Mapped[int] = mapped_column(default=0)
-    errors: Mapped[list] = mapped_column(JSON, default=list)
+    sources_succeeded: Mapped[int] = mapped_column(Integer, default=0)
+    sources_failed: Mapped[int] = mapped_column(Integer, default=0)
+    records_seen: Mapped[int] = mapped_column(Integer, default=0)
+    records_upserted: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[list] = mapped_column(JSONB, default=list)

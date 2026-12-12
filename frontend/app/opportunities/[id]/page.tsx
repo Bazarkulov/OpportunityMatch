@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Nav from "@/components/Nav";
 import { api, ApiError, errorMessage, Opportunity, Recommendation, requireAuth } from "@/lib/api";
+import { deadlineLabel } from "@/lib/format";
 
 export default function Detail() {
   const { id } = useParams<{ id: string }>();
@@ -49,8 +50,10 @@ export default function Detail() {
       <div className="meta">
         <span>{opportunity.location || "Location unknown"}</span>
         <span>{opportunity.remote === null ? "Remote status unknown" : opportunity.remote ? "Remote" : "On-site / unspecified"}</span>
-        <span>{opportunity.deadline ? `Deadline ${opportunity.deadline}` : "Deadline not published"}</span>
+        <span>{deadlineLabel(opportunity.deadline)}</span>
+        {opportunity.funding_status && <span>{opportunity.funding_status}</span>}
       </div>
+      {opportunity.sample && <p className="sampleNote">Sample listing: demonstration data with a fictional organization. The link below is a placeholder.</p>}
       <div className="actions">
         <a className="button" href={opportunity.source_url} target="_blank" rel="noreferrer">View original & apply ↗</a>
         <button className="secondary" disabled={busy} onClick={toggle}>{busy ? "Saving…" : opportunity.saved ? "Saved ✓" : "Save opportunity"}</button>
@@ -61,11 +64,11 @@ export default function Detail() {
       <div className="description">{opportunity.description}</div>
       <h2>Published requirements</h2>
       <dl className="requirements">
-        <dt>Degrees</dt><dd>{opportunity.degree_requirements?.join(", ") || "Not published"}</dd>
-        <dt>Fields</dt><dd>{opportunity.major_requirements?.join(", ") || "Not published"}</dd>
-        <dt>Nationality</dt><dd>{opportunity.nationality_restrictions?.join(", ") || "Not published"}</dd>
-        <dt>GPA</dt><dd>{opportunity.minimum_gpa ?? "Not published"}</dd>
-        <dt>Languages</dt><dd>{opportunity.language_requirements ? Object.entries(opportunity.language_requirements).map((x) => x.join(": ")).join(", ") : "Not published"}</dd>
+        <dt>Degrees</dt><dd>{listText(opportunity.degree_requirements)}</dd>
+        <dt>Fields</dt><dd>{listText(opportunity.major_requirements)}</dd>
+        <dt>Nationality</dt><dd>{nationalityText(opportunity)}</dd>
+        <dt>GPA</dt><dd>{opportunity.minimum_gpa === null ? "Not published" : `${opportunity.minimum_gpa} / ${opportunity.gpa_scale ?? 4}`}</dd>
+        <dt>Languages</dt><dd>{opportunity.language_requirements === null ? "Not published" : Object.entries(opportunity.language_requirements).map((x) => x.join(": ")).join(", ") || "No requirement"}</dd>
       </dl>
     </section>
     <aside>
@@ -89,4 +92,18 @@ export default function Detail() {
       </>}
     </aside>
   </main></>;
+}
+
+/** null = not published, [] = explicitly no restriction. */
+function listText(values: string[] | null) {
+  if (values === null) return "Not published";
+  return values.length ? values.join(", ") : "No restriction";
+}
+
+function nationalityText(o: Opportunity) {
+  if (o.nationality_restrictions === null && o.excluded_nationalities === null) return "Not published";
+  const parts = [];
+  if (o.nationality_restrictions?.length) parts.push(`Only: ${o.nationality_restrictions.join(", ")}`);
+  if (o.excluded_nationalities?.length) parts.push(`Not open to: ${o.excluded_nationalities.join(", ")}`);
+  return parts.join(" · ") || "No restriction";
 }

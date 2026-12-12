@@ -1,2 +1,13 @@
-import { redirect } from "next/navigation";
-export default function Home(){redirect("/login")}
+"use client";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { token } from "@/lib/api";
+
+/** Start page: signed-in users go to their dashboard, everyone else to the login page. */
+export default function Home() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(token() ? "/dashboard" : "/login");
+  }, [router]);
+  return null;
+}

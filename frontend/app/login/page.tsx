@@ -26,7 +26,7 @@ export default function Login() {
       });
 
       localStorage.setItem("token", result.access_token);
-      router.push(register ? "/profile" : "/feed");
+      router.push(register ? "/profile" : "/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Request failed");
     } finally {

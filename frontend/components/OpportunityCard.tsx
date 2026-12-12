@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { api, Recommendation } from "@/lib/api";
+import { api, errorMessage, Recommendation } from "@/lib/api";
+import { deadlineLabel, isClosingSoon } from "@/lib/format";
 
 export default function OpportunityCard({
   item,
@@ -25,7 +26,7 @@ export default function OpportunityCard({
       setSaved(nextSaved);
       onSavedChange?.(nextSaved);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update saved status.");
+      setError(errorMessage(err, "Could not update saved status."));
     } finally {
       setBusy(false);
     }
@@ -38,7 +39,10 @@ export default function OpportunityCard({
         <span className={`status ${item.eligibility.status}`}>{item.eligibility.status}</span>
       </div>
 
-      {saved && <span className="savedBadge">Saved</span>}
+      <div className="badges">
+        {saved && <span className="savedBadge">Saved</span>}
+        {opportunity.sample && <span className="sampleBadge" title="Demonstration data, not a real listing">Sample listing</span>}
+      </div>
 
       <h2>
         <Link href={`/opportunities/${opportunity.id}`}>{opportunity.title}</Link>
@@ -48,7 +52,8 @@ export default function OpportunityCard({
 
       <div className="meta">
         <span>{opportunity.location || "Location not published"}</span>
-        <span>{opportunity.deadline ? `Deadline ${opportunity.deadline}` : "Deadline not published"}</span>
+        <span className={isClosingSoon(opportunity.deadline) ? "deadlineBadge" : ""}>{deadlineLabel(opportunity.deadline)}</span>
+        {opportunity.funding_status && <span>{opportunity.funding_status}</span>}
       </div>
 
       {item.eligibility.failed.map((reason) => (

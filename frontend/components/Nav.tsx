@@ -12,6 +12,7 @@ export default function Nav() {
   }
 
   const navItems = [
+    { href: "/dashboard", label: "Dashboard" },
     { href: "/feed", label: "Discover" },
     { href: "/saved", label: "Saved" },
     { href: "/profile", label: "Profile" },
@@ -19,7 +20,7 @@ export default function Nav() {
 
   return (
     <header>
-      <Link className="brand" href="/feed">OpportunityMatch</Link>
+      <Link className="brand" href="/dashboard">OpportunityMatch</Link>
       <nav>
         {navItems.map(({ href, label }) => (
           <Link key={href} href={href} className={pathname === href ? "active" : ""}>
