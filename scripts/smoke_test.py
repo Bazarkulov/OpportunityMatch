@@ -1,7 +1,8 @@
 """End-to-end check against the real database:  python -m scripts.smoke_test
 
 Registers a throwaway user, fills a profile, reads the feed and dashboard, saves and unsaves a
-listing, plans two exams in the study planner and ticks one session off, then deletes the user again. Run `python -m backend.collect` first.
+listing, sets study availability, plans two exams in the study planner, ticks one session off, reads the
+statistics and the calendar export, then deletes the user again. Run `python -m backend.collect` first.
 """
 from __future__ import annotations
 
@@ -51,16 +52,22 @@ def main() -> None:
             assert dashboard.json()["counts"]["saved"] == 1
             client.delete(f"/api/saved/{opportunity_id}", headers=headers).raise_for_status()
 
-            # ExamSprint: add exams -> generate plan -> tick off a session.
+            # ExamSprint: availability -> add exams -> generate plan -> tick off a session -> stats + calendar.
+            client.put("/api/planner/availability", headers=headers, json={"weekday_hours": [3, 3, 3, 3, 3, 6, 6]}).raise_for_status()
             for subject, days, difficulty in (("Calculus", 4, 4), ("Physics", 7, 2)):
                 exam = {"subject": subject, "exam_date": (date.today() + timedelta(days=days)).isoformat(), "difficulty": difficulty}
                 client.post("/api/planner/exams", headers=headers, json=exam).raise_for_status()
-            plan = client.post("/api/planner/plan", headers=headers, json={"daily_hours": 5})
+            plan = client.post("/api/planner/plan", headers=headers, json={})
             plan.raise_for_status()
             first_task = plan.json()["days"][0]["tasks"][0]
             ticked = client.patch(f"/api/planner/tasks/{first_task['id']}", headers=headers, json={"done": True})
             ticked.raise_for_status()
             assert ticked.json()["progress"]["done_hours"] == first_task["hours"]
+            stats = client.get("/api/planner/stats", headers=headers)
+            stats.raise_for_status()
+            calendar = client.get("/api/planner/calendar.ics", headers=headers)
+            calendar.raise_for_status()
+            assert "BEGIN:VEVENT" in calendar.text
 
             statuses = [r["eligibility"]["status"] for r in feed.json()]
             print({
@@ -73,6 +80,8 @@ def main() -> None:
                 "top_score": top["match"]["overall_score"],
                 "study_hours_planned": ticked.json()["progress"]["total_hours"],
                 "study_progress_percent": ticked.json()["progress"]["percent"],
+                "study_streak_days": stats.json()["streak_days"],
+                "calendar_events": calendar.text.count("BEGIN:VEVENT"),
             })
     finally:
         with SessionLocal() as db:

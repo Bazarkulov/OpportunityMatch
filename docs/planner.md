@@ -1,15 +1,21 @@
 # ExamSprint study planner
 
-The student enters exams (subject, date, difficulty 1–5). The app turns them into a day-by-day study
-plan such as `Mon 14 Dec: Calculus II 5h, Physics 1h`, and tracks progress as sessions are ticked off.
+The student enters exams (subject, date, difficulty 1–5) and when they can study. The app turns them
+into a day-by-day study plan such as `Mon 14 Dec: Calculus II 5h, Physics 1h`, and tracks progress as
+sessions are ticked off.
+
+Sub-tabs of the Exam planner: **Study plan** (generate, tick off) · **Exams** (add, edit, delete) ·
+**Calendar** (month view, .ics export) · **Statistics** (streak, hours, readiness) · **Availability**
+(hours per weekday, days off).
 
 | Part | File |
 |---|---|
-| Hour-allocation algorithm (pure function, no database) | `backend/planner.py` |
-| API: exams, plan, tasks | `backend/routers/planner.py` |
-| Tables `exams`, `study_tasks` | `backend/models.py` (see `docs/data-model.md`) |
-| Page: form, exam list, plan, progress | `frontend/app/planner/page.tsx` |
-| Tests | `tests/test_planner.py` (algorithm), `tests/test_planner_api.py` (API + database) |
+| Hour-allocation algorithm and streak (pure functions, no database) | `backend/planner.py` |
+| Calendar export (.ics, RFC 5545) | `backend/ical.py` |
+| API: exams, plan, tasks, availability, days off, calendar, statistics | `backend/routers/planner.py` |
+| Tables `exams`, `study_tasks`, `weekly_availability`, `days_off`, `study_settings` | `backend/models.py` (see `docs/data-model.md`) |
+| Pages | `frontend/app/planner/` (`page.tsx` = Study plan, `exams/`, `calendar/`, `stats/`, `availability/`) |
+| Tests | `tests/test_planner.py` (algorithm, streak, .ics), `tests/test_planner_api.py` (API + database) |
 
 ## Algorithm
 
@@ -22,12 +28,13 @@ plan such as `Mon 14 Dec: Calculus II 5h, Physics 1h`, and tracks progress as se
 4. **Spreading.** Each hour goes to the day in the exam's window where that subject has the fewest hours
    so far; on a tie, the least busy day, then the earlier day. Every subject is therefore studied across
    its whole window and mixed with others, instead of being done in one block or crammed at the end.
-5. **Daily limit.** No day gets more than the student's maximum hours per day (1–12, default 6).
-   Hours that do not fit are reported ("Physics: 6 h do not fit before the exam").
+5. **Daily limit.** No day gets more hours than the student set for that weekday in Availability
+   (0–12, default 6), and days off get none. Hours that do not fit are reported
+   ("Physics: 6 h do not fit before the exam").
 
 The result is deterministic: the same exams always give the same plan.
 
-### Worked example (limit 6 h/day, today = Sun 13 Dec)
+### Worked example (6 h every day, no days off, today = Sun 13 Dec)
 
 | Exam | Date | Difficulty | Hours |
 |---|---|---|---|
@@ -54,9 +61,24 @@ Tue 22 Dec: English Writing 1h
 - **Generate plan** replaces every session that is not done. Done sessions stay, count towards their
   exam's hours, and their day is not used again for that exam.
 - Sessions on past days that were not ticked off are shown as missed; regenerating plans those hours again.
-- Adding or deleting an exam marks the plan as outdated until it is generated again (deleting an exam
-  also deletes its sessions).
+- The plan is **outdated** when exams, hours per weekday or days off changed since it was generated:
+  a SHA-256 fingerprint of those inputs is stored with the plan and compared. Deleting an exam also
+  deletes its sessions; moving an exam earlier removes its open sessions on or after the new date.
 - **Progress** = done hours ÷ planned hours, overall and per exam.
+
+## Statistics
+
+- **Streak**: days in a row, ending today, with at least one session done. If nothing is done yet
+  today, the streak up to yesterday still counts, so it does not look broken in the morning.
+- **Hours done** in the last 7 days and in total; **missed sessions** (past and not done).
+- **Planned vs done hours per day** for the past week and the coming week (chart, with a table view).
+- **Readiness** per upcoming exam = done hours ÷ hours the exam needs (`difficulty × 3`), at most 100%.
+
+## Calendar export
+
+`GET /api/planner/calendar.ics` returns an iCalendar file: one all-day event per exam ("Exam: Physics")
+and per study session ("Study Physics (3h)"). Sessions are all-day because the planner assigns hours to
+days, not clock times. Text is escaped and long lines are folded as RFC 5545 requires.
 
 ## Time zones
 

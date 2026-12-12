@@ -11,7 +11,11 @@ StudentHub is a management system for students with two modules behind one accou
 
 **Main user tasks:**
 - create a profile → see ranked opportunities with eligibility explained → check what closes soon → save the ones to apply for;
-- add exams → generate a study plan ("Mon: Math 2h, Physics 1h") → tick off sessions and watch the progress.
+- add exams → set when you can study → generate a study plan ("Mon: Math 2h, Physics 1h") → tick off sessions
+  → follow progress on the calendar and in the statistics.
+
+The website has three main tabs (Home, Opportunities, Exam planner) plus Profile. Each module has its own
+sub-tabs: Opportunities → Discover · Saved; Exam planner → Study plan · Exams · Calendar · Statistics · Availability.
 
 | Feature | What it does |
 |---|---|
@@ -23,9 +27,12 @@ StudentHub is a management system for students with two modules behind one accou
 | Dashboard | Today's study sessions and next exam, profile completeness, eligibility counts, deadlines in the next 30 days, top matches |
 | Saved list | Shortlist of opportunities |
 | Collection | ~430 listings from 24 company job boards (Greenhouse, Lever) plus 20 curated scholarships/fellowships |
-| **Study planner: add exams** | Subject, exam date and difficulty (1–5); the exam appears in a list with a countdown |
-| **Study planner: generate plan** | Spreads `difficulty × 3` hours per exam over the days before it, nearest exam first, within a daily limit; reports hours that do not fit |
+| **Study planner: exams** | Add, edit and delete exams: subject, date, difficulty (1–5); list with countdown and hours studied |
+| **Study planner: generate plan** | Spreads `difficulty × 3` hours per exam over the days before it, nearest exam first, within the student's hours per weekday and skipping days off; reports hours that do not fit and when the plan is outdated |
 | **Study planner: mark done** | Tick off sessions; progress in % per plan and per exam; regenerating keeps done sessions and reschedules missed ones |
+| **Study planner: availability** | Study hours for each weekday (0–12) and days off with a reason |
+| **Study planner: calendar** | Month calendar of exams, sessions and days off; export to Google/Apple Calendar or Outlook (.ics) |
+| **Study planner: statistics** | Study streak, hours done, missed sessions, planned vs done hours per day, readiness % per exam |
 
 > **Sample data:** the curated scholarships and fellowships in `data/curated_opportunities.json` use
 > fictional organizations and `example.org` links. They are marked "Sample listing" in the app. They exist
@@ -47,14 +54,16 @@ Next.js website (frontend/) ◄── REST API (backend/main.py + backend/router
 |---|---|
 | `backend/models.py` | Database tables (PostgreSQL: UUID keys, JSONB lists, CHECK constraints) |
 | `backend/routers/` | API endpoints, one file per area (auth, profile, opportunities, saved, dashboard, planner) |
-| `backend/planner.py` | ExamSprint hour-allocation algorithm (pure function, see `docs/planner.md`) |
+| `backend/planner.py` | ExamSprint hour-allocation algorithm and study streak (pure functions, see `docs/planner.md`) |
+| `backend/ical.py` | Calendar export (.ics) |
 | `backend/eligibility.py` | Step 1 of matching: rule-based eligibility |
 | `backend/matching.py` | Step 2 of matching: weighted relevance score |
 | `backend/recommendations.py` | Combines both for the feed and the dashboard |
 | `backend/collectors/`, `normalization.py`, `collection.py` | Download, structure and store listings |
-| `frontend/app/` | Pages: login, dashboard, feed, opportunity detail, saved, profile, study planner |
+| `frontend/app/` | Pages: login, home (dashboard), feed, opportunity detail, saved, profile, and `planner/` (study plan, exams, calendar, statistics, availability) |
+| `frontend/components/Nav.tsx` | Main tabs and each module's sub-tabs |
 | `docs/` | Data model, matching details, study planner algorithm, collectors, generated SQL schema |
-| `tests/` | 102 automated tests (run against PostgreSQL) |
+| `tests/` | 115 automated tests (run against PostgreSQL) |
 
 ## Setup
 
@@ -108,7 +117,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:3000**, register, fill in your profile, then use Dashboard, Discover, Saved and Study planner.
+Open **http://localhost:3000**, register, fill in your profile, then use Home, Opportunities and Exam planner.
 API documentation: http://localhost:8000/docs.
 
 ## Everyday commands
@@ -147,7 +156,8 @@ To use another database for tests, set `TEST_DATABASE_URL`.
 | Recommendations | `GET /api/recommendations?include_ineligible=true`, `GET /api/recommendations/{id}` |
 | Dashboard | `GET /api/dashboard?days=30` |
 | Saved | `GET /api/saved`, `POST /api/saved/{id}`, `DELETE /api/saved/{id}` |
-| Study planner | `GET/POST /api/planner/exams`, `DELETE /api/planner/exams/{id}`, `GET/POST /api/planner/plan`, `PATCH /api/planner/tasks/{id}` |
+| Study planner | `GET/POST /api/planner/exams`, `PATCH/DELETE /api/planner/exams/{id}`, `GET/POST /api/planner/plan`, `PATCH /api/planner/tasks/{id}` |
+| Study planner extras | `GET/PUT /api/planner/availability`, `POST /api/planner/days-off`, `DELETE /api/planner/days-off/{id}`, `GET /api/planner/calendar.ics`, `GET /api/planner/stats` |
 | Operations | `GET /health`, `POST /api/collection/refresh` |
 
 User data is always taken from the login token; a caller cannot request another user's data.
@@ -171,4 +181,5 @@ User data is always taken from the login token; a caller cannot request another 
 - Recommendations are scored in Python on every request (about 0.2 s for ~430 listings).
 - Applications are completed on the publisher's site.
 - Study planner: hours are planned in whole hours, and every exam needs `difficulty × 3` hours; the
-  student cannot yet set a custom number of hours per exam or block out busy days.
+  student cannot set a custom number of hours per exam. Sessions have a day but no clock time, so the
+  calendar export uses all-day events. There are no reminders or notifications.

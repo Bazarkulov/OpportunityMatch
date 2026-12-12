@@ -1,10 +1,11 @@
-"""ExamSprint hour-allocation algorithm (backend/planner.py): pure function, no database."""
+"""ExamSprint pure logic, no database: hour allocation and streak (backend/planner.py), .ics export (backend/ical.py)."""
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from backend.planner import ExamInput, StudySession, build_plan, target_hours
+from backend.ical import CalendarEvent, build_ics
+from backend.planner import ExamInput, StudySession, build_plan, study_streak, target_hours
 
 TODAY = date(2026, 12, 14)  # a Monday
 
@@ -114,3 +115,51 @@ def test_every_session_has_at_least_one_hour():
 def test_daily_limit_must_be_sensible(daily_hours):
     with pytest.raises(ValueError):
         build_plan([], TODAY, daily_hours)
+
+
+# --- Weekly availability, days off, streak ------------------------------------------------------
+
+def test_weekday_hours_limit_each_day():
+    # TODAY is a Monday: Mon 1 h, Tue 0 h, Wed 4 h.
+    weekday_hours = [1, 0, 4, 6, 6, 6, 6]
+    plan = build_plan([ExamInput("math", "Math", day(3), 2)], TODAY, weekday_hours=weekday_hours)
+    assert hours_by_day(plan) == {day(0): 1, day(2): 4}
+    assert plan.unscheduled == {"math": 1}
+
+
+def test_no_study_on_days_off():
+    plan = build_plan([ExamInput("math", "Math", day(3), 1)], TODAY, days_off={day(1)})
+    assert day(1) not in hours_by_day(plan)
+    assert hours_by_exam(plan) == {"math": 3}
+
+
+@pytest.mark.parametrize("weekday_hours", [[6] * 6, [6, 6, 6, 6, 6, 6, 13], [-1, 6, 6, 6, 6, 6, 6]])
+def test_weekday_hours_must_be_valid(weekday_hours):
+    with pytest.raises(ValueError):
+        build_plan([], TODAY, weekday_hours=weekday_hours)
+
+
+def test_study_streak():
+    assert study_streak(set(), TODAY) == 0
+    assert study_streak({day(0), day(-1), day(-2), day(-4)}, TODAY) == 3
+    # Nothing done yet today: the streak up to yesterday still counts.
+    assert study_streak({day(-1), day(-2)}, TODAY) == 2
+    assert study_streak({day(-2)}, TODAY) == 0
+
+
+# --- Calendar export ----------------------------------------------------------------------------
+
+def test_ics_export_has_all_day_events_and_escapes_text():
+    events = [CalendarEvent("exam-1", day(2), "Exam: Math, Part 1; final"), CalendarEvent("study-1", day(0), "Study Math (2h)")]
+    ics = build_ics(events, now=datetime(2026, 12, 14, 9, 0, tzinfo=timezone.utc))
+    assert ics.startswith("BEGIN:VCALENDAR\r\n") and ics.endswith("END:VCALENDAR\r\n")
+    assert ics.count("BEGIN:VEVENT") == 2
+    assert "DTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217" in ics
+    assert "SUMMARY:Exam: Math\\, Part 1\; final" in ics
+    assert ics.index("Study Math") < ics.index("Exam: Math")  # sorted by day
+
+
+def test_ics_long_lines_are_folded():
+    ics = build_ics([CalendarEvent("x", TODAY, "Study " + "Software Engineering " * 6)])
+    assert all(len(line.encode()) <= 75 for line in ics.split("\r\n"))
+    assert "\r\n " in ics

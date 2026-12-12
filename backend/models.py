@@ -1,7 +1,7 @@
 """Database tables (PostgreSQL).
 
 Two modules share the users table: Opportunities (profiles, listings, saved) and the
-ExamSprint study planner (exams, study_tasks).
+ExamSprint study planner (exams, study_tasks, weekly_availability, days_off, study_settings).
 
 Requirement columns use NULL and [] with different meanings:
   NULL -> the listing did not publish this requirement (eligibility becomes "uncertain")
@@ -188,3 +188,40 @@ class StudyTask(Base):
     created_at: Mapped[datetime] = timestamp()
 
     exam: Mapped[Exam] = relationship(back_populates="tasks")
+
+
+class WeeklyAvailability(Base):
+    """How many hours the student can study on each weekday. A missing weekday means the default."""
+    __tablename__ = "weekly_availability"
+    __table_args__ = (
+        UniqueConstraint("user_id", "weekday", name="uq_weekly_availability_user_weekday"),
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="ck_weekly_availability_weekday"),  # 0 = Monday
+        CheckConstraint("hours BETWEEN 0 AND 12", name="ck_weekly_availability_hours"),
+    )
+
+    id: Mapped[str] = uuid_primary_key()
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    weekday: Mapped[int] = mapped_column(Integer)
+    hours: Mapped[int] = mapped_column(Integer)
+
+
+class DayOff(Base):
+    """A date the student cannot study (no sessions are planned on it)."""
+    __tablename__ = "days_off"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_day_off_user_day"),)
+
+    id: Mapped[str] = uuid_primary_key()
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str | None] = mapped_column(String(120))
+
+
+class StudySettings(Base):
+    """Per-student planner state: a fingerprint of the inputs the current plan was generated from,
+    so the app can tell when exams, availability or days off changed since then."""
+    __tablename__ = "study_settings"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    plan_signature: Mapped[str | None] = mapped_column(String(64))
+    plan_daily_hours: Mapped[int | None] = mapped_column(Integer)  # one limit for every day, if the plan used one
+    plan_generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

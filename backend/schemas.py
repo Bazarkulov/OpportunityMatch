@@ -171,6 +171,21 @@ class ExamCreate(BaseModel):
         return self
 
 
+class ExamUpdate(BaseModel):
+    """Change an exam; fields that are left out stay as they are."""
+    subject: str | None = Field(None, min_length=1, max_length=120)
+    exam_date: date | None = None
+    difficulty: int | None = Field(None, ge=1, le=5)
+
+    @model_validator(mode="after")
+    def clean_subject(self) -> "ExamUpdate":
+        if self.subject is not None:
+            self.subject = " ".join(self.subject.split())
+            if not self.subject:
+                raise ValueError("Subject must not be empty")
+        return self
+
+
 class ExamOut(BaseModel):
     id: str
     subject: str
@@ -207,16 +222,74 @@ class PlanProgress(BaseModel):
 
 class PlanOut(BaseModel):
     today: date
-    daily_hours: int | None  # the limit used by the last "generate", None in a GET
     exams: list[ExamOut]
     days: list[PlanDay]
+    days_off: list[date]
     progress: PlanProgress
-    outdated: bool  # an upcoming exam has no study sessions: generate the plan again
+    generated: bool  # a plan has been generated at least once
+    outdated: bool  # exams, availability or days off changed since the plan was generated
 
 
 class PlanRequest(BaseModel):
-    daily_hours: int = Field(6, ge=1, le=12)
+    # One limit for every day. Left out: the student's weekly availability is used.
+    daily_hours: int | None = Field(None, ge=1, le=12)
     today: date | None = None  # the student's local date; defaults to the server's
+
+
+class AvailabilityUpdate(BaseModel):
+    weekday_hours: list[int] = Field(min_length=7, max_length=7)  # Monday first, 0-12 each
+
+    @model_validator(mode="after")
+    def hours_in_range(self) -> "AvailabilityUpdate":
+        if not all(0 <= hours <= 12 for hours in self.weekday_hours):
+            raise ValueError("Hours per day must be between 0 and 12")
+        if sum(self.weekday_hours) == 0:
+            raise ValueError("Allow at least one hour in the week")
+        return self
+
+
+class DayOffCreate(BaseModel):
+    day: date
+    reason: str | None = Field(None, max_length=120)
+
+
+class DayOffOut(BaseModel):
+    id: str
+    day: date
+    reason: str | None
+
+
+class AvailabilityOut(BaseModel):
+    weekday_hours: list[int]
+    days_off: list[DayOffOut]
+
+
+class StatsDay(BaseModel):
+    day: date
+    planned_hours: int
+    done_hours: int
+
+
+class ExamReadiness(BaseModel):
+    exam_id: str
+    subject: str
+    exam_date: date
+    days_left: int
+    target_hours: int
+    planned_hours: int
+    done_hours: int
+    readiness_percent: int  # done hours / hours the exam needs
+
+
+class StatsOut(BaseModel):
+    today: date
+    streak_days: int
+    done_hours_total: int
+    done_hours_last_7_days: int
+    sessions_done: int
+    sessions_missed: int
+    daily: list[StatsDay]  # the past 7 days and the next 7 days
+    exams: list[ExamReadiness]
 
 
 class TaskUpdate(BaseModel):

@@ -8,8 +8,10 @@ The algorithm, in plain words:
 4. Each hour goes to the day in the exam's window where that subject has the fewest hours so far;
    among those, the least busy day, then the earlier one. So every subject is studied across its
    whole window ("Mon: Math 2h, Physics 1h") instead of in one block or crammed at the end.
-5. No day gets more than `daily_hours`. Hours that do not fit are reported as unscheduled, so the
-   student knows to study longer per day or that the exam is too close.
+5. No day gets more than the student can study that day: their hours for that weekday
+   (`weekday_hours`, e.g. Mon 2 h, Sat 8 h) or one `daily_hours` limit, and 0 on a day off.
+   Hours that do not fit are reported as unscheduled, so the student knows to add study time
+   or that the exam is too close.
 
 It is a pure function (no database), which keeps it easy to test.
 """
@@ -50,10 +52,20 @@ def target_hours(difficulty: int) -> int:
 
 
 def build_plan(exams: list[ExamInput], today: date, daily_hours: int = DEFAULT_DAILY_HOURS,
-               done: list[StudySession] = ()) -> Plan:
-    """Plan the remaining study hours. `done` are completed sessions, which stay as they are."""
+               done: list[StudySession] = (), *, weekday_hours: list[int] | None = None,
+               days_off: frozenset[date] | set[date] = frozenset()) -> Plan:
+    """Plan the remaining study hours. `done` are completed sessions, which stay as they are.
+
+    `weekday_hours` (7 values, Monday first) replaces the single `daily_hours` limit when given."""
     if not 1 <= daily_hours <= MAX_DAILY_HOURS:
         raise ValueError(f"daily_hours must be between 1 and {MAX_DAILY_HOURS}")
+    if weekday_hours is not None and (len(weekday_hours) != 7 or not all(0 <= h <= MAX_DAILY_HOURS for h in weekday_hours)):
+        raise ValueError(f"weekday_hours must be 7 values between 0 and {MAX_DAILY_HOURS}")
+
+    def capacity(day: date) -> int:
+        if day in days_off:
+            return 0
+        return weekday_hours[day.weekday()] if weekday_hours is not None else daily_hours
 
     load: dict[date, int] = defaultdict(int)  # hours already planned per day
     done_hours: dict[str, int] = defaultdict(int)
@@ -74,7 +86,7 @@ def build_plan(exams: list[ExamInput], today: date, daily_hours: int = DEFAULT_D
 
         placed: dict[date, int] = defaultdict(int)
         for _ in range(remaining):
-            free_days = [day for day in window if load.get(day, 0) < daily_hours]
+            free_days = [day for day in window if load.get(day, 0) < capacity(day)]
             if not free_days:
                 break
             # .get, not [], so looking at a day does not add an empty (0-hour) session for it.
@@ -88,3 +100,14 @@ def build_plan(exams: list[ExamInput], today: date, daily_hours: int = DEFAULT_D
             plan.unscheduled[exam.id] = missing
     plan.sessions.sort(key=lambda s: (s.day, s.exam_id))
     return plan
+
+
+def study_streak(study_days: set[date], today: date) -> int:
+    """Days in a row with at least one session done, ending today (or yesterday, if nothing is done
+    today yet, so the streak does not look broken in the morning)."""
+    day = today if today in study_days else today - timedelta(days=1)
+    streak = 0
+    while day in study_days:
+        streak += 1
+        day -= timedelta(days=1)
+    return streak

@@ -21,8 +21,12 @@ export function isClosingSoon(deadline: string | null, withinDays = 14): boolean
 
 /** Today's date on the student's computer as YYYY-MM-DD (the server may be in another time zone). */
 export function localToday(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return isoDate(new Date());
+}
+
+/** A local date as YYYY-MM-DD (not toISOString, which converts to UTC and can shift the day). */
+export function isoDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 /** "Mon 15 Dec" for a YYYY-MM-DD date. */

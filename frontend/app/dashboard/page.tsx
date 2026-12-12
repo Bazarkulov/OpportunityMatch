@@ -25,7 +25,7 @@ export default function DashboardPage() {
       <Nav />
       <main className="page">
         <div className="pageTitle">
-          <span className="eyebrow">Dashboard</span>
+          <span className="eyebrow">Home</span>
           <h1>Your student life at a glance.</h1>
           <p>Today&rsquo;s study sessions, what you qualify for, what closes soon, and what would make your matches more certain.</p>
         </div>
@@ -113,10 +113,10 @@ function StudyPanel({ plan }: { plan: StudyPlan }) {
     <section className="panel">
       <div className="panelHeader">
         <h2>Study plan</h2>
-        <Link className="linkButton" href="/planner">Open study planner →</Link>
+        <Link className="linkButton" href="/planner">Open exam planner →</Link>
       </div>
       {!nextExam ? (
-        <p className="muted">No upcoming exams. Add your exam session in the study planner to get a day-by-day plan.</p>
+        <p className="muted">No upcoming exams. Add your exam session in the exam planner to get a day-by-day plan.</p>
       ) : (
         <>
           <p>
@@ -138,7 +138,7 @@ function StudyPanel({ plan }: { plan: StudyPlan }) {
               {todayTasks.map((t) => <li key={t.id} className={t.done ? "done" : ""}>{t.subject} {t.hours}h</li>)}
             </ul>
           ) : (
-            <p className="muted">{plan.days.length ? "No study sessions planned for today." : "Generate your plan in the study planner."}</p>
+            <p className="muted">{plan.days.length ? "No study sessions planned for today." : "Generate your plan in the exam planner."}</p>
           )}
         </>
       )}

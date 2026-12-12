@@ -8,7 +8,9 @@ users ──1:1── student_profiles
   │
   ├──1:N── saved_opportunities ──N:1── opportunities
   │
-  └──1:N── exams ──1:N── study_tasks          (ExamSprint study planner)
+  ├──1:N── exams ──1:N── study_tasks          (ExamSprint study planner)
+  ├──1:N── weekly_availability (max 7 rows), days_off
+  └──1:1── study_settings
 
 collection_runs   (log of each collection run)
 ```
@@ -22,6 +24,9 @@ collection_runs   (log of each collection run)
 | `collection_runs` | Audit log of collection runs | CHECK on `status` |
 | `exams` | Study planner: a student's exam (subject, date, difficulty) | `user_id` `ON DELETE CASCADE`; CHECK `difficulty BETWEEN 1 AND 5` |
 | `study_tasks` | Study planner: hours of one exam on one day, with `done` | UNIQUE `(exam_id, day)`; CHECK `hours > 0`; `exam_id` and `user_id` `ON DELETE CASCADE`; index on `(user_id, day)` |
+| `weekly_availability` | Study planner: hours the student can study on each weekday | UNIQUE `(user_id, weekday)`; CHECK `weekday BETWEEN 0 AND 6`, `hours BETWEEN 0 AND 12`; a missing weekday means 6 h |
+| `days_off` | Study planner: dates with no study, with an optional reason | UNIQUE `(user_id, day)` |
+| `study_settings` | Study planner: fingerprint of the inputs of the last generated plan | `user_id` is the primary key (one row per user) |
 
 ## Design decisions
 
@@ -41,6 +46,9 @@ collection_runs   (log of each collection run)
 - **Study plan stored as rows, not recomputed**: ticking a session off must survive a page reload and a
   regenerated plan, so each planned session is a `study_tasks` row. Generating a plan replaces only the
   sessions that are not done.
+- **Outdated plan detection by fingerprint**: when a plan is generated, a SHA-256 hash of its inputs (exams,
+  hours per weekday, days off) is stored in `study_settings`. If the hash of the current inputs differs, the
+  plan is shown as outdated. This needs no timestamps on the other tables.
 - **New tables only**: the planner added tables without changing existing ones, so an existing database
   (local or hosted) gets them automatically when the app starts (`create_tables()`), with no migration.
 

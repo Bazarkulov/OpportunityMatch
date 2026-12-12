@@ -56,11 +56,27 @@ export type StudyTask = { id: string; exam_id: string; subject: string; day: str
 
 export type StudyPlan = {
   today: string;
-  daily_hours: number | null;
   exams: Exam[];
   days: { day: string; total_hours: number; tasks: StudyTask[] }[];
+  days_off: string[];
   progress: { done_hours: number; total_hours: number; percent: number };
+  generated: boolean;
   outdated: boolean;
+};
+
+export type DayOff = { id: string; day: string; reason: string | null };
+export type Availability = { weekday_hours: number[]; days_off: DayOff[] };
+
+export type StudyStats = {
+  today: string;
+  streak_days: number;
+  done_hours_total: number;
+  done_hours_last_7_days: number;
+  sessions_done: number;
+  sessions_missed: number;
+  daily: { day: string; planned_hours: number; done_hours: number }[];
+  exams: { exam_id: string; subject: string; exam_date: string; days_left: number; target_hours: number;
+    planned_hours: number; done_hours: number; readiness_percent: number }[];
 };
 
 /** An API failure that keeps the HTTP status, so pages can tell "no profile yet" (409) from other errors. */
@@ -103,6 +119,18 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     throw new ApiError(detail, response.status);
   }
   return response.status === 204 ? (undefined as T) : response.json();
+}
+
+/** Download a file from the API (with the login token) and save it under `filename`. */
+export async function apiDownload(path: string, filename: string) {
+  const response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token() ?? ""}` }, cache: "no-store" });
+  if (!response.ok) throw new ApiError(`Download failed (${response.status})`, response.status);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export function errorMessage(error: unknown, fallback = "Something went wrong.") {

@@ -71,6 +71,18 @@ CREATE TABLE users (
 
 CREATE UNIQUE INDEX ix_users_email ON users (email);
 
+CREATE TABLE days_off (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	day DATE NOT NULL, 
+	reason VARCHAR(120), 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_day_off_user_day UNIQUE (user_id, day), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_days_off_user_id ON days_off (user_id);
+
 CREATE TABLE exams (
 	id UUID NOT NULL, 
 	user_id UUID NOT NULL, 
@@ -125,6 +137,29 @@ CREATE TABLE student_profiles (
 );
 
 CREATE UNIQUE INDEX ix_student_profiles_user_id ON student_profiles (user_id);
+
+CREATE TABLE study_settings (
+	user_id UUID NOT NULL, 
+	plan_signature VARCHAR(64), 
+	plan_daily_hours INTEGER, 
+	plan_generated_at TIMESTAMP WITH TIME ZONE, 
+	PRIMARY KEY (user_id), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE weekly_availability (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	weekday INTEGER NOT NULL, 
+	hours INTEGER NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_weekly_availability_user_weekday UNIQUE (user_id, weekday), 
+	CONSTRAINT ck_weekly_availability_weekday CHECK (weekday BETWEEN 0 AND 6), 
+	CONSTRAINT ck_weekly_availability_hours CHECK (hours BETWEEN 0 AND 12), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_weekly_availability_user_id ON weekly_availability (user_id);
 
 CREATE TABLE study_tasks (
 	id UUID NOT NULL, 

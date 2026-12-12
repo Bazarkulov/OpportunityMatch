@@ -45,7 +45,8 @@ To refresh the listings later, run the same commands again (skip `init_db`).
 Every push to `main` redeploys automatically. No CORS setting is needed: website and API share one address.
 
 **Updating a running deployment** (for example after the study planner was added): just push. Render
-rebuilds, and when the app starts it creates any missing tables (`exams`, `study_tasks`) in the Neon
+rebuilds, and when the app starts it creates any missing tables (for the planner: `exams`, `study_tasks`,
+`weekly_availability`, `days_off`, `study_settings`) in the Neon
 database. Existing tables and data are not touched, so no reset or migration is needed.
 
 ## Good to know
