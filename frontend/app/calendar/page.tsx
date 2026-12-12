@@ -372,7 +372,7 @@ function WeekView({ days, byDay, today, selected, onPick, daysOff }: {
                 width: `calc(${100 / lanes}% - 6px)`,
               } as CSSProperties;
               return (
-                <div key={item.id} className={`timedBlock${item.done ? " done" : ""}`} style={style} title={`${item.title} ${timeRange(item)}`}>
+                <div key={item.id} className={`timedBlock${end - start < 50 ? " short" : ""}${item.done ? " done" : ""}`} style={style} title={`${item.title} ${timeRange(item)}`}>
                   <span className="blockTitle"><Icon name={type.icon} size={12} /> {item.title}</span>
                   <span className="blockTime">{timeRange(item)}</span>
                 </div>
