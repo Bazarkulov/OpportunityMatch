@@ -23,7 +23,7 @@ export default function Nav() {
       <Link className="brand" href="/dashboard">OpportunityMatch</Link>
       <nav>
         {navItems.map(({ href, label }) => (
-          <Link key={href} href={href} className={pathname === href ? "active" : ""}>
+          <Link key={href} href={href} className={pathname.replace(/\/$/, "") === href ? "active" : ""}>
             {label}
           </Link>
         ))}

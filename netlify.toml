@@ -1,9 +1,0 @@
-# Netlify: the Next.js website in frontend/. See DEPLOY.md.
-# Set NEXT_PUBLIC_API_URL (your Render backend address) in Netlify → Site configuration → Environment variables.
-[build]
-  base = "frontend"
-  command = "npm run build"
-  publish = ".next"
-
-[build.environment]
-  NODE_VERSION = "22"

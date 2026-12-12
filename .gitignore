@@ -9,3 +9,5 @@ frontend/.next/
 frontend/coverage/
 *.tsbuildinfo
 *.log
+
+frontend/out/

@@ -42,7 +42,7 @@ Next.js website (frontend/) ◄── REST API (backend/main.py + backend/router
 | `backend/collectors/`, `normalization.py`, `collection.py` | Download, structure and store listings |
 | `frontend/app/` | Pages: login, dashboard, feed, opportunity detail, saved, profile |
 | `docs/` | Data model, matching details, collectors, generated SQL schema |
-| `tests/` | 76 automated tests (run against PostgreSQL) |
+| `tests/` | 80 automated tests (run against PostgreSQL) |
 
 ## Setup
 
@@ -50,7 +50,8 @@ Requirements: **Python 3.11+**, **Node.js 20+**, **PostgreSQL 14+**.
 
 New to the project, or PostgreSQL not installed yet? Follow the step-by-step **[SETUP.md](SETUP.md)**:
 installing the tools, creating the database, first run, daily use and troubleshooting.
-To put it online (Netlify website + Render API and database), see **[DEPLOY.md](DEPLOY.md)**. The short version:
+To put it online (one Render web service + a Neon database), see **[DEPLOY.md](DEPLOY.md)**.
+The short local version:
 
 ### 1. Create the database
 

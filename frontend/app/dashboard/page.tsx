@@ -76,7 +76,7 @@ export default function DashboardPage() {
                   {data.closing_soon.map(({ opportunity, eligibility, match }) => (
                     <li key={opportunity.id}>
                       <span className="deadlineBadge">{deadlineLabel(opportunity.deadline)}</span>
-                      <Link href={`/opportunities/${opportunity.id}`} className="deadlineTitle">{opportunity.title}</Link>
+                      <Link href={`/opportunity/?id=${opportunity.id}`} className="deadlineTitle">{opportunity.title}</Link>
                       <span className="muted">{opportunity.organization}</span>
                       <span className={`status ${eligibility.status}`}>{eligibility.status}</span>
                       <span className="muted">{Math.round(match.overall_score)}% match</span>

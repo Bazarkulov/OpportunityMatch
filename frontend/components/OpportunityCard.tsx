@@ -45,7 +45,7 @@ export default function OpportunityCard({
       </div>
 
       <h2>
-        <Link href={`/opportunities/${opportunity.id}`}>{opportunity.title}</Link>
+        <Link href={`/opportunity/?id=${opportunity.id}`}>{opportunity.title}</Link>
       </h2>
 
       <p className="organization">{opportunity.organization}</p>
@@ -119,7 +119,7 @@ export default function OpportunityCard({
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="actions">
-        <Link className="button secondary" href={`/opportunities/${opportunity.id}`}>
+        <Link className="button secondary" href={`/opportunity/?id=${opportunity.id}`}>
           View details
         </Link>
         <button type="button" disabled={busy} onClick={toggle}>

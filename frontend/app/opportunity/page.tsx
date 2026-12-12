@@ -1,13 +1,19 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Nav from "@/components/Nav";
 import { api, ApiError, errorMessage, Opportunity, Recommendation, requireAuth } from "@/lib/api";
 import { deadlineLabel } from "@/lib/format";
 
-export default function Detail() {
-  const { id } = useParams<{ id: string }>();
+// The page lives at /opportunity/?id=<id> (a query string, not /opportunities/<id>) so the site can be
+// exported as static files; useSearchParams needs a Suspense boundary in a static build.
+export default function DetailPage() {
+  return <Suspense fallback={<><Nav /><main className="page"><p>Loading opportunity…</p></main></>}><Detail /></Suspense>;
+}
+
+function Detail() {
+  const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
   const [opportunity, setOpportunity] = useState<Opportunity | null>(null);
   const [recommendation, setRecommendation] = useState<Recommendation | null>(null);

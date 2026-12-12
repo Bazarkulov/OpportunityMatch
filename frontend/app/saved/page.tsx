@@ -38,10 +38,10 @@ export default function Saved() {
     <section className="cards">{items.map((o) => <article className="card" key={o.id}>
       <span className="eyebrow">{o.opportunity_type || "Opportunity"}</span>
       {o.sample && <span className="sampleBadge">Sample listing</span>}
-      <h2><Link href={`/opportunities/${o.id}`}>{o.title}</Link></h2>
+      <h2><Link href={`/opportunity/?id=${o.id}`}>{o.title}</Link></h2>
       <p className="organization">{o.organization}</p>
       <div className="meta"><span>{o.location || "Location not published"}</span><span className={isClosingSoon(o.deadline) ? "deadlineBadge" : ""}>{deadlineLabel(o.deadline)}</span></div>
-      <div className="actions"><Link className="button secondary" href={`/opportunities/${o.id}`}>View details</Link><button onClick={() => remove(o.id)}>Remove</button></div>
+      <div className="actions"><Link className="button secondary" href={`/opportunity/?id=${o.id}`}>View details</Link><button onClick={() => remove(o.id)}>Remove</button></div>
     </article>)}</section>
   </main></>;
 }

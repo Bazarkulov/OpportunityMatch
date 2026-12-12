@@ -1,5 +1,7 @@
 // Types mirror backend/schemas.py; `api()` is the only place that talks to the backend.
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Development: http://localhost:8000 (frontend/.env.local). Production build in the Dockerfile sets it to ""
+// because the backend serves the website itself, so API calls go to the same address.
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
 
 export type Profile = {
   id?: string; user_id?: string;
