@@ -735,3 +735,79 @@ a.summaryCard:hover { transform: translateY(-2px); }
   .deadlineList li { grid-template-columns: 1fr; gap: 6px; }
   .profileForm .grid, .languageRow { grid-template-columns: 1fr; }
 }
+
+/* --- ExamSprint study planner ----------------------------------------------------------------- */
+
+.examForm {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 0 16px;
+  align-items: end;
+}
+
+.examForm button { margin: 14px 0; }
+
+.examList, .planDays { list-style: none; margin: 8px 0 0; padding: 0; }
+
+.examList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 110px 110px 90px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.examList li.past, .planDays li.past { opacity: 0.6; }
+
+.difficulty { color: var(--green); letter-spacing: 2px; font-size: 0.8rem; }
+.difficulty i { color: var(--line); font-style: normal; }
+
+.planControls { display: flex; align-items: end; gap: 12px; }
+.planControls label { margin: 0; font-size: 0.9rem; }
+.planControls input { width: 90px; padding: 8px 10px; }
+
+.progressLine { display: flex; align-items: baseline; gap: 12px; margin: 6px 0 8px; }
+
+.planDays li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.planDays li.today .planDay { color: var(--green); }
+.planDay { font-weight: 800; }
+
+.planTasks { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.planTask {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card-alt);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.planTask input { width: auto; padding: 0; margin: 0; accent-color: var(--green); }
+.planTask.done { color: var(--muted); text-decoration: line-through; background: #fff; }
+.planTask.missed { border-color: #f0c9a0; background: #fff1d9; }
+
+.studyToday { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.studyToday li { padding: 6px 12px; border-radius: 999px; background: var(--card-alt); font-weight: 700; font-size: 0.9rem; }
+.studyToday li.done { color: var(--muted); text-decoration: line-through; }
+.studyToday li.label { background: none; padding-left: 0; color: var(--muted); }
+.examForm input, .examForm select { height: 50px; }
+
+@media (max-width: 760px) {
+  .examForm, .examList li, .planDays li { grid-template-columns: 1fr; gap: 6px; }
+  .planControls { flex-wrap: wrap; }
+}

@@ -1,10 +1,11 @@
 """End-to-end check against the real database:  python -m scripts.smoke_test
 
 Registers a throwaway user, fills a profile, reads the feed and dashboard, saves and unsaves a
-listing, then deletes the user again. Run `python -m backend.collect` first.
+listing, plans two exams in the study planner and ticks one session off, then deletes the user again. Run `python -m backend.collect` first.
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -50,6 +51,17 @@ def main() -> None:
             assert dashboard.json()["counts"]["saved"] == 1
             client.delete(f"/api/saved/{opportunity_id}", headers=headers).raise_for_status()
 
+            # ExamSprint: add exams -> generate plan -> tick off a session.
+            for subject, days, difficulty in (("Calculus", 4, 4), ("Physics", 7, 2)):
+                exam = {"subject": subject, "exam_date": (date.today() + timedelta(days=days)).isoformat(), "difficulty": difficulty}
+                client.post("/api/planner/exams", headers=headers, json=exam).raise_for_status()
+            plan = client.post("/api/planner/plan", headers=headers, json={"daily_hours": 5})
+            plan.raise_for_status()
+            first_task = plan.json()["days"][0]["tasks"][0]
+            ticked = client.patch(f"/api/planner/tasks/{first_task['id']}", headers=headers, json={"done": True})
+            ticked.raise_for_status()
+            assert ticked.json()["progress"]["done_hours"] == first_task["hours"]
+
             statuses = [r["eligibility"]["status"] for r in feed.json()]
             print({
                 "workflow": "passed",
@@ -59,6 +71,8 @@ def main() -> None:
                 "closing_soon": dashboard.json()["counts"]["closing_soon"],
                 "top_title": top["opportunity"]["title"],
                 "top_score": top["match"]["overall_score"],
+                "study_hours_planned": ticked.json()["progress"]["total_hours"],
+                "study_progress_percent": ticked.json()["progress"]["percent"],
             })
     finally:
         with SessionLocal() as db:

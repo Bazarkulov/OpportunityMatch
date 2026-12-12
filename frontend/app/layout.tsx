@@ -1,4 +1,4 @@
 import type { Metadata } from "next";
 import "./globals.css";
-export const metadata: Metadata = {title:"OpportunityMatch",description:"Personalized student opportunities"};
+export const metadata: Metadata = {title:"StudentHub",description:"Opportunities and exam planning for students"};
 export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}

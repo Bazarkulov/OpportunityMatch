@@ -1,1 +1,1 @@
-"""OpportunityMatch test suite."""
+"""StudentHub test suite."""

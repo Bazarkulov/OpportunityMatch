@@ -1,4 +1,4 @@
-# Deploying OpportunityMatch (Render + Neon)
+# Deploying StudentHub (Render + Neon)
 
 ```text
 Browser ──► Render: one web service (FastAPI API + the website)  ──►  Neon: PostgreSQL
@@ -43,6 +43,10 @@ To refresh the listings later, run the same commands again (skip `init_db`).
    - `/docs` is the API documentation
 
 Every push to `main` redeploys automatically. No CORS setting is needed: website and API share one address.
+
+**Updating a running deployment** (for example after the study planner was added): just push. Render
+rebuilds, and when the app starts it creates any missing tables (`exams`, `study_tasks`) in the Neon
+database. Existing tables and data are not touched, so no reset or migration is needed.
 
 ## Good to know
 

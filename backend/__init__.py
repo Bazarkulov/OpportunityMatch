@@ -1,1 +1,1 @@
-"""Deterministic matching foundation for OpportunityMatch."""
+"""StudentHub backend: opportunity matching and the ExamSprint study planner."""

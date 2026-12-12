@@ -1,11 +1,17 @@
-# OpportunityMatch
+# StudentHub
 
-OpportunityMatch helps students find internships, scholarships and fellowships that fit them. It collects
-student listings from public job boards and a curated scholarship file, checks **whether the student can
-apply** (eligibility) and **how well each one fits** (relevance score), and explains both.
+StudentHub is a management system for students with two modules behind one account:
 
-**Main user task:** create a profile → see ranked opportunities with eligibility explained → check what
-closes soon on the dashboard → save the ones to apply for.
+- **Opportunities** (formerly the whole app, OpportunityMatch): finds internships, scholarships and
+  fellowships that fit the student. It collects listings from public job boards and a curated scholarship
+  file, checks **whether the student can apply** (eligibility) and **how well each one fits** (relevance
+  score), and explains both.
+- **ExamSprint study planner**: the student enters subjects, exam dates and difficulty, and the app spreads
+  study hours across the days before the exams, then tracks progress as sessions are ticked off.
+
+**Main user tasks:**
+- create a profile → see ranked opportunities with eligibility explained → check what closes soon → save the ones to apply for;
+- add exams → generate a study plan ("Mon: Math 2h, Physics 1h") → tick off sessions and watch the progress.
 
 | Feature | What it does |
 |---|---|
@@ -14,9 +20,12 @@ closes soon on the dashboard → save the ones to apply for.
 | Eligibility check | Each rule (degree, major, nationality, GPA, languages) passes, fails or is unknown → *eligible*, *uncertain* or *not eligible*, with reasons |
 | Relevance score | Weighted 0–100% score from skills, field, interests, type, location and remote preference, with an explanation per component |
 | Discover feed | Search, filters (skill, location, type, deadline, eligibility), sorting; ineligible listings are hidden but can be shown with their reasons |
-| Dashboard | Profile completeness, eligibility counts, deadlines in the next 30 days, top matches |
+| Dashboard | Today's study sessions and next exam, profile completeness, eligibility counts, deadlines in the next 30 days, top matches |
 | Saved list | Shortlist of opportunities |
 | Collection | ~430 listings from 24 company job boards (Greenhouse, Lever) plus 20 curated scholarships/fellowships |
+| **Study planner: add exams** | Subject, exam date and difficulty (1–5); the exam appears in a list with a countdown |
+| **Study planner: generate plan** | Spreads `difficulty × 3` hours per exam over the days before it, nearest exam first, within a daily limit; reports hours that do not fit |
+| **Study planner: mark done** | Tick off sessions; progress in % per plan and per exam; regenerating keeps done sessions and reschedules missed ones |
 
 > **Sample data:** the curated scholarships and fellowships in `data/curated_opportunities.json` use
 > fictional organizations and `example.org` links. They are marked "Sample listing" in the app. They exist
@@ -30,19 +39,22 @@ Greenhouse / Lever public APIs ─┐
 data/curated_opportunities.json ┴─► backend/collectors/ ─► normalization.py ─► collection.py ─► PostgreSQL
                                                                                                     │
 Next.js website (frontend/) ◄── REST API (backend/main.py + backend/routers/) ◄── eligibility.py + matching.py
+                                         │
+                                         └── routers/planner.py ◄── planner.py (hour allocation) ── exams, study_tasks
 ```
 
 | Path | Responsibility |
 |---|---|
 | `backend/models.py` | Database tables (PostgreSQL: UUID keys, JSONB lists, CHECK constraints) |
-| `backend/routers/` | API endpoints, one file per area (auth, profile, opportunities, saved, dashboard) |
+| `backend/routers/` | API endpoints, one file per area (auth, profile, opportunities, saved, dashboard, planner) |
+| `backend/planner.py` | ExamSprint hour-allocation algorithm (pure function, see `docs/planner.md`) |
 | `backend/eligibility.py` | Step 1 of matching: rule-based eligibility |
 | `backend/matching.py` | Step 2 of matching: weighted relevance score |
 | `backend/recommendations.py` | Combines both for the feed and the dashboard |
 | `backend/collectors/`, `normalization.py`, `collection.py` | Download, structure and store listings |
-| `frontend/app/` | Pages: login, dashboard, feed, opportunity detail, saved, profile |
-| `docs/` | Data model, matching details, collectors, generated SQL schema |
-| `tests/` | 80 automated tests (run against PostgreSQL) |
+| `frontend/app/` | Pages: login, dashboard, feed, opportunity detail, saved, profile, study planner |
+| `docs/` | Data model, matching details, study planner algorithm, collectors, generated SQL schema |
+| `tests/` | 102 automated tests (run against PostgreSQL) |
 
 ## Setup
 
@@ -96,7 +108,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:3000**, register, fill in your profile, then use Dashboard, Discover and Saved.
+Open **http://localhost:3000**, register, fill in your profile, then use Dashboard, Discover, Saved and Study planner.
 API documentation: http://localhost:8000/docs.
 
 ## Everyday commands
@@ -135,6 +147,7 @@ To use another database for tests, set `TEST_DATABASE_URL`.
 | Recommendations | `GET /api/recommendations?include_ineligible=true`, `GET /api/recommendations/{id}` |
 | Dashboard | `GET /api/dashboard?days=30` |
 | Saved | `GET /api/saved`, `POST /api/saved/{id}`, `DELETE /api/saved/{id}` |
+| Study planner | `GET/POST /api/planner/exams`, `DELETE /api/planner/exams/{id}`, `GET/POST /api/planner/plan`, `PATCH /api/planner/tasks/{id}` |
 | Operations | `GET /health`, `POST /api/collection/refresh` |
 
 User data is always taken from the login token; a caller cannot request another user's data.
@@ -157,3 +170,5 @@ User data is always taken from the login token; a caller cannot request another 
 - Curated scholarships are sample data, and their deadlines are fixed dates; once passed, they are hidden.
 - Recommendations are scored in Python on every request (about 0.2 s for ~430 listings).
 - Applications are completed on the publisher's site.
+- Study planner: hours are planned in whole hours, and every exam needs `difficulty × 3` hours; the
+  student cannot yet set a custom number of hours per exam or block out busy days.

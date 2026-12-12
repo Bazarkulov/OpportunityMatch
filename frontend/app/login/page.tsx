@@ -37,13 +37,13 @@ export default function Login() {
   return (
     <main className="authPage">
       <section className="hero">
-        <span className="eyebrow">Your next step, made clearer</span>
-        <h1>Find opportunities that fit who you are.</h1>
+        <span className="eyebrow">StudentHub · your student life, organized</span>
+        <h1>Find opportunities and plan your exams in one place.</h1>
         <p>
-          OpportunityMatch checks eligibility, explains uncertainty, and ranks real public listings around your profile.
+          StudentHub ranks real internships and scholarships around your profile, and ExamSprint turns your exam dates into a day-by-day study plan.
         </p>
 
-        <div className="featureList" aria-label="OpportunityMatch benefits">
+        <div className="featureList" aria-label="StudentHub modules">
           <div className="feature">
             <strong>Eligibility</strong>
             <span>See what qualifies and what remains uncertain.</span>
@@ -53,8 +53,8 @@ export default function Login() {
             <span>Weighted ranking based on skills, interests, and fit.</span>
           </div>
           <div className="feature">
-            <strong>Clarity</strong>
-            <span>Understand why a role is a match before you apply.</span>
+            <strong>Study planner</strong>
+            <span>Exam dates and difficulty become a daily study schedule.</span>
           </div>
         </div>
       </section>

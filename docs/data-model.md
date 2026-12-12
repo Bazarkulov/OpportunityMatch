@@ -6,7 +6,9 @@ The equivalent SQL is in `docs/schema.sql` (generated, do not edit by hand).
 ```text
 users ──1:1── student_profiles
   │
-  └──1:N── saved_opportunities ──N:1── opportunities
+  ├──1:N── saved_opportunities ──N:1── opportunities
+  │
+  └──1:N── exams ──1:N── study_tasks          (ExamSprint study planner)
 
 collection_runs   (log of each collection run)
 ```
@@ -18,6 +20,8 @@ collection_runs   (log of each collection run)
 | `opportunities` | Listings from all sources | UNIQUE `(source, external_id)`; `fingerprint` index for cross-source duplicates; index on `(active, deadline)`; CHECK `minimum_gpa >= 0` |
 | `saved_opportunities` | Junction table: which user saved which listing | UNIQUE `(user_id, opportunity_id)`; both foreign keys `ON DELETE CASCADE` |
 | `collection_runs` | Audit log of collection runs | CHECK on `status` |
+| `exams` | Study planner: a student's exam (subject, date, difficulty) | `user_id` `ON DELETE CASCADE`; CHECK `difficulty BETWEEN 1 AND 5` |
+| `study_tasks` | Study planner: hours of one exam on one day, with `done` | UNIQUE `(exam_id, day)`; CHECK `hours > 0`; `exam_id` and `user_id` `ON DELETE CASCADE`; index on `(user_id, day)` |
 
 ## Design decisions
 
@@ -32,6 +36,13 @@ collection_runs   (log of each collection run)
 - **Upsert**: collection updates rows by `(source, external_id)` instead of inserting duplicates.
 - **Raw text kept** (`raw_source_text`): extracted requirements can be checked against the original posting.
 - **Constraints in the database**, not only in the API: invalid GPA values cannot be stored even by a script.
+  During development the `hours > 0` CHECK on `study_tasks` caught a planner bug (0-hour sessions) that the
+  unit tests had missed; a regression test now covers it.
+- **Study plan stored as rows, not recomputed**: ticking a session off must survive a page reload and a
+  regenerated plan, so each planned session is a `study_tasks` row. Generating a plan replaces only the
+  sessions that are not done.
+- **New tables only**: the planner added tables without changing existing ones, so an existing database
+  (local or hosted) gets them automatically when the app starts (`create_tables()`), with no migration.
 
 ## Feed pipeline
 

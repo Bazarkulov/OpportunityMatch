@@ -156,6 +156,73 @@ class DashboardOut(BaseModel):
     top_matches: list[RecommendationOut]
 
 
+# --- ExamSprint study planner -------------------------------------------------------------------
+
+class ExamCreate(BaseModel):
+    subject: str = Field(min_length=1, max_length=120)
+    exam_date: date
+    difficulty: int = Field(ge=1, le=5)
+
+    @model_validator(mode="after")
+    def clean_subject(self) -> "ExamCreate":
+        self.subject = " ".join(self.subject.split())
+        if not self.subject:
+            raise ValueError("Subject must not be empty")
+        return self
+
+
+class ExamOut(BaseModel):
+    id: str
+    subject: str
+    exam_date: date
+    difficulty: int
+    days_left: int
+    target_hours: int
+    planned_hours: int  # done + not yet done
+    done_hours: int
+    unscheduled_hours: int  # target hours not in the plan (too little time, or plan not generated yet)
+
+
+class StudyTaskOut(BaseModel):
+    id: str
+    exam_id: str
+    subject: str
+    day: date
+    hours: int
+    done: bool
+    missed: bool  # the day has passed and it was not marked done
+
+
+class PlanDay(BaseModel):
+    day: date
+    total_hours: int
+    tasks: list[StudyTaskOut]
+
+
+class PlanProgress(BaseModel):
+    done_hours: int
+    total_hours: int
+    percent: int
+
+
+class PlanOut(BaseModel):
+    today: date
+    daily_hours: int | None  # the limit used by the last "generate", None in a GET
+    exams: list[ExamOut]
+    days: list[PlanDay]
+    progress: PlanProgress
+    outdated: bool  # an upcoming exam has no study sessions: generate the plan again
+
+
+class PlanRequest(BaseModel):
+    daily_hours: int = Field(6, ge=1, le=12)
+    today: date | None = None  # the student's local date; defaults to the server's
+
+
+class TaskUpdate(BaseModel):
+    done: bool
+
+
 # --- Collection ---------------------------------------------------------------------------------
 
 class CollectionResult(BaseModel):

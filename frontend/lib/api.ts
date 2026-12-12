@@ -45,6 +45,24 @@ export type Dashboard = {
   top_matches: Recommendation[];
 };
 
+// --- ExamSprint study planner (backend/routers/planner.py) ---
+
+export type Exam = {
+  id: string; subject: string; exam_date: string; difficulty: number; days_left: number;
+  target_hours: number; planned_hours: number; done_hours: number; unscheduled_hours: number;
+};
+
+export type StudyTask = { id: string; exam_id: string; subject: string; day: string; hours: number; done: boolean; missed: boolean };
+
+export type StudyPlan = {
+  today: string;
+  daily_hours: number | null;
+  exams: Exam[];
+  days: { day: string; total_hours: number; tasks: StudyTask[] }[];
+  progress: { done_hours: number; total_hours: number; percent: number };
+  outdated: boolean;
+};
+
 /** An API failure that keeps the HTTP status, so pages can tell "no profile yet" (409) from other errors. */
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -64,7 +82,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   try {
     response = await fetch(`${API_URL}${path}`, { ...options, headers, cache: "no-store" });
   } catch {
-    throw new ApiError(`Cannot reach the OpportunityMatch server at ${API_URL}. Check that the backend is running.`, 0);
+    throw new ApiError(`Cannot reach the StudentHub server at ${API_URL}. Check that the backend is running.`, 0);
   }
 
   if (response.status === 401 && auth && !path.startsWith("/api/auth/")) {

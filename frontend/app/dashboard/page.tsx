@@ -4,17 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Nav from "@/components/Nav";
 import OpportunityCard from "@/components/OpportunityCard";
-import { api, Dashboard, errorMessage, requireAuth } from "@/lib/api";
-import { deadlineLabel } from "@/lib/format";
+import { api, Dashboard, errorMessage, requireAuth, StudyPlan } from "@/lib/api";
+import { dayLabel, deadlineLabel, examCountdown, localToday } from "@/lib/format";
 
 export default function DashboardPage() {
   const router = useRouter();
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState("");
+  const [study, setStudy] = useState<StudyPlan | null>(null);
 
   useEffect(() => {
     requireAuth(router);
     api<Dashboard>("/api/dashboard").then(setData).catch((e) => setError(errorMessage(e, "Could not load your dashboard.")));
+    // The study panel is optional: if it fails, the rest of the dashboard still shows.
+    api<StudyPlan>(`/api/planner/plan?today=${localToday()}`).then(setStudy).catch(() => setStudy(null));
   }, [router]);
 
   return (
@@ -23,12 +26,14 @@ export default function DashboardPage() {
       <main className="page">
         <div className="pageTitle">
           <span className="eyebrow">Dashboard</span>
-          <h1>Your opportunities at a glance.</h1>
-          <p>What you qualify for, what closes soon, and what would make your matches more certain.</p>
+          <h1>Your student life at a glance.</h1>
+          <p>Today&rsquo;s study sessions, what you qualify for, what closes soon, and what would make your matches more certain.</p>
         </div>
 
         {error && <div className="empty"><h2>Could not load your dashboard</h2><p>{error}</p><button onClick={() => window.location.reload()}>Try again</button></div>}
         {!data && !error && <p>Loading your dashboard…</p>}
+
+        {study && <StudyPanel plan={study} />}
 
         {data && !data.profile.has_profile && (
           <div className="empty">
@@ -97,5 +102,46 @@ export default function DashboardPage() {
         )}
       </main>
     </>
+  );
+}
+
+/** ExamSprint summary: next exam, today's sessions and overall progress. */
+function StudyPanel({ plan }: { plan: StudyPlan }) {
+  const nextExam = plan.exams.find((e) => e.days_left >= 0);
+  const todayTasks = plan.days.find((d) => d.day === plan.today)?.tasks ?? [];
+  return (
+    <section className="panel">
+      <div className="panelHeader">
+        <h2>Study plan</h2>
+        <Link className="linkButton" href="/planner">Open study planner →</Link>
+      </div>
+      {!nextExam ? (
+        <p className="muted">No upcoming exams. Add your exam session in the study planner to get a day-by-day plan.</p>
+      ) : (
+        <>
+          <p>
+            Next exam: <strong>{nextExam.subject}</strong>, {dayLabel(nextExam.exam_date)}{" "}
+            <span className="deadlineBadge">{examCountdown(nextExam.days_left)}</span>
+          </p>
+          {plan.days.length > 0 && (
+            <>
+              <div className="progressLine">
+                <strong>{plan.progress.percent}% done</strong>
+                <span className="muted">{plan.progress.done_hours} of {plan.progress.total_hours} hours</span>
+              </div>
+              <div className="bar large"><i style={{ width: `${plan.progress.percent}%` }} /></div>
+            </>
+          )}
+          {todayTasks.length > 0 ? (
+            <ul className="studyToday" aria-label="Today's study sessions">
+              <li className="label">Today</li>
+              {todayTasks.map((t) => <li key={t.id} className={t.done ? "done" : ""}>{t.subject} {t.hours}h</li>)}
+            </ul>
+          ) : (
+            <p className="muted">{plan.days.length ? "No study sessions planned for today." : "Generate your plan in the study planner."}</p>
+          )}
+        </>
+      )}
+    </section>
   );
 }

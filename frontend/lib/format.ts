@@ -18,3 +18,21 @@ export function deadlineLabel(deadline: string | null): string {
 export function isClosingSoon(deadline: string | null, withinDays = 14): boolean {
   return deadline !== null && daysUntil(deadline) >= 0 && daysUntil(deadline) <= withinDays;
 }
+
+/** Today's date on the student's computer as YYYY-MM-DD (the server may be in another time zone). */
+export function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/** "Mon 15 Dec" for a YYYY-MM-DD date. */
+export function dayLabel(isoDate: string): string {
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
+export function examCountdown(daysLeft: number): string {
+  if (daysLeft < 0) return "Finished";
+  if (daysLeft === 0) return "Exam today";
+  if (daysLeft === 1) return "Tomorrow";
+  return `In ${daysLeft} days`;
+}

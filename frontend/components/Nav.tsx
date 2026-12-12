@@ -15,12 +15,13 @@ export default function Nav() {
     { href: "/dashboard", label: "Dashboard" },
     { href: "/feed", label: "Discover" },
     { href: "/saved", label: "Saved" },
+    { href: "/planner", label: "Study planner" },
     { href: "/profile", label: "Profile" },
   ];
 
   return (
     <header>
-      <Link className="brand" href="/dashboard">OpportunityMatch</Link>
+      <Link className="brand" href="/dashboard">StudentHub</Link>
       <nav>
         {navItems.map(({ href, label }) => (
           <Link key={href} href={href} className={pathname.replace(/\/$/, "") === href ? "active" : ""}>

@@ -1,4 +1,6 @@
-"""OpportunityMatch API: creates the FastAPI app and plugs in the routers.
+"""StudentHub API: creates the FastAPI app and plugs in the routers.
+
+Modules: Opportunities (profile, recommendations, saved, dashboard) and ExamSprint (study planner).
 
 Run with:  python -m uvicorn backend.main:app --reload
 Interactive API docs: http://localhost:8000/docs
@@ -17,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import get_settings
 from backend.database import create_tables, engine
-from backend.routers import auth, collection, dashboard, opportunities, profile, saved
+from backend.routers import auth, collection, dashboard, opportunities, planner, profile, saved
 
 
 @asynccontextmanager
@@ -26,7 +28,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="OpportunityMatch API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="StudentHub API", version="3.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().csv(get_settings().cors_origins),
@@ -34,7 +36,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for module in (auth, profile, opportunities, saved, dashboard, collection):
+for module in (auth, profile, opportunities, saved, dashboard, planner, collection):
     app.include_router(module.router)
 
 

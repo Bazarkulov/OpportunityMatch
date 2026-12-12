@@ -1,5 +1,8 @@
 """Database tables (PostgreSQL).
 
+Two modules share the users table: Opportunities (profiles, listings, saved) and the
+ExamSprint study planner (exams, study_tasks).
+
 Requirement columns use NULL and [] with different meanings:
   NULL -> the listing did not publish this requirement (eligibility becomes "uncertain")
   []   -> the listing explicitly has no restriction
@@ -147,3 +150,41 @@ class CollectionRun(Base):
     records_seen: Mapped[int] = mapped_column(Integer, default=0)
     records_upserted: Mapped[int] = mapped_column(Integer, default=0)
     errors: Mapped[list] = mapped_column(JSONB, default=list)
+
+
+# --- ExamSprint study planner -------------------------------------------------------------------
+
+class Exam(Base):
+    """An exam the student is preparing for."""
+    __tablename__ = "exams"
+    __table_args__ = (CheckConstraint("difficulty BETWEEN 1 AND 5", name="ck_exam_difficulty"),)
+
+    id: Mapped[str] = uuid_primary_key()
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject: Mapped[str] = mapped_column(String(120))
+    exam_date: Mapped[date] = mapped_column(Date)
+    difficulty: Mapped[int] = mapped_column(Integer)  # 1 = easy ... 5 = very hard
+    created_at: Mapped[datetime] = timestamp()
+
+    tasks: Mapped[list[StudyTask]] = relationship(back_populates="exam", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class StudyTask(Base):
+    """One planned study session: `hours` of one exam's subject on one day."""
+    __tablename__ = "study_tasks"
+    __table_args__ = (
+        UniqueConstraint("exam_id", "day", name="uq_study_task_exam_day"),
+        CheckConstraint("hours > 0", name="ck_study_task_hours_positive"),
+        Index("ix_study_tasks_user_day", "user_id", "day"),
+    )
+
+    id: Mapped[str] = uuid_primary_key()
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    exam_id: Mapped[str] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    hours: Mapped[int] = mapped_column(Integer)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = timestamp()
+
+    exam: Mapped[Exam] = relationship(back_populates="tasks")

@@ -21,7 +21,7 @@ class BaseCollector(ABC):
     def get_json(self, url: str) -> dict | list:
         try:
             response = httpx.get(url, timeout=self.timeout, follow_redirects=True,
-                                 headers={"User-Agent": "OpportunityMatch/2.0 (+local educational project)"})
+                                 headers={"User-Agent": "StudentHub/3.0 (+local educational project)"})
             response.raise_for_status()
             return response.json()
         except (httpx.HTTPError, ValueError) as exc:

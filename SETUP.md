@@ -1,4 +1,6 @@
-# Setup guide: running OpportunityMatch on your computer
+# Setup guide: running StudentHub on your computer
+
+StudentHub was called OpportunityMatch before; the repository, folder and database keep that name.
 
 Step-by-step, from nothing installed to the app open in your browser. Written for Windows; macOS
 differences are noted where they matter. The first setup takes about 20–30 minutes, most of it installing.
@@ -235,7 +237,7 @@ local accounts and data:
 | `python` / `npm` "is not recognized" | Install it (step 1) and reopen PowerShell; Python must be added to PATH |
 | `No module named …` | Run step 5.1 again, inside the `OpportunityMatch` folder |
 | `[Errno 10048]` / address already in use (port 8000 or 3000) | The app is already running in another window; use that one or close it |
-| Website: "Cannot reach the OpportunityMatch server" | The backend window (step 5.4) is not running or crashed: check it for errors |
+| Website: "Cannot reach the StudentHub server" | The backend window (step 5.4) is not running or crashed: check it for errors |
 | Website: feed or dashboard is empty | Run `.venv\Scripts\python -m backend.collect`, then reload the page |
 | `collect` lists a few errors for single sources | A company changed its job board; the other sources are still saved |
 

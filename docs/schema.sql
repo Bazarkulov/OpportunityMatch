@@ -1,4 +1,4 @@
--- PostgreSQL schema of OpportunityMatch.
+-- PostgreSQL schema of StudentHub (Opportunities + ExamSprint study planner).
 -- Generated from backend/models.py with:  python -m backend.init_db --sql > docs/schema.sql
 -- The app creates these tables itself (python -m backend.init_db); this file is for reading.
 
@@ -71,6 +71,20 @@ CREATE TABLE users (
 
 CREATE UNIQUE INDEX ix_users_email ON users (email);
 
+CREATE TABLE exams (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	subject VARCHAR(120) NOT NULL, 
+	exam_date DATE NOT NULL, 
+	difficulty INTEGER NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT ck_exam_difficulty CHECK (difficulty BETWEEN 1 AND 5), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_exams_user_id ON exams (user_id);
+
 CREATE TABLE saved_opportunities (
 	id UUID NOT NULL, 
 	user_id UUID NOT NULL, 
@@ -111,3 +125,23 @@ CREATE TABLE student_profiles (
 );
 
 CREATE UNIQUE INDEX ix_student_profiles_user_id ON student_profiles (user_id);
+
+CREATE TABLE study_tasks (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	exam_id UUID NOT NULL, 
+	day DATE NOT NULL, 
+	hours INTEGER NOT NULL, 
+	done BOOLEAN NOT NULL, 
+	done_at TIMESTAMP WITH TIME ZONE, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_study_task_exam_day UNIQUE (exam_id, day), 
+	CONSTRAINT ck_study_task_hours_positive CHECK (hours > 0), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+	FOREIGN KEY(exam_id) REFERENCES exams (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_study_tasks_exam_id ON study_tasks (exam_id);
+
+CREATE INDEX ix_study_tasks_user_day ON study_tasks (user_id, day);
