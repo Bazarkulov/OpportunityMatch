@@ -1,43 +1,91 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import Nav from "@/components/Nav";
-import { api, Exam, StudyPlan } from "@/lib/api";
+import { api, Course, Exam, StudyPlan } from "@/lib/api";
 import { dayLabel, examCountdown, localToday } from "@/lib/format";
 import { useAction, usePlan } from "@/lib/usePlan";
 
 const DIFFICULTY = ["", "1 · Easy", "2 · Moderate", "3 · Medium", "4 · Hard", "5 · Very hard"];
 
-type Draft = { subject: string; exam_date: string; difficulty: number };
+const NEW = "__new";
+const KEEP = "__keep";
 
-/** ExamSprint "Exams" tab: add (feature 1), edit and delete exams. */
+/** `course`: a course id, NEW (type a new course name) or KEEP (an exam that is not linked to a course). */
+type Draft = { course: string; newCourse: string; exam_date: string; difficulty: number };
+
+function courseFields(d: Draft) {
+  if (d.course === NEW) return { new_course: d.newCourse };
+  if (d.course === KEEP) return {};
+  return { course_id: d.course };
+}
+
+/** Course select with "+ New course…", which shows a name field. */
+function CoursePicker({ courses, value, onChange, keepLabel }: {
+  courses: Course[]; value: Draft; onChange: (d: Draft) => void; keepLabel?: string;
+}) {
+  return (
+    <div className="coursePicker">
+      <select aria-label="Course" value={value.course} required onChange={(e) => onChange({ ...value, course: e.target.value })}>
+        {!courses.length && value.course !== NEW && <option value="" disabled>Choose a course</option>}
+        {keepLabel && <option value={KEEP}>{keepLabel}</option>}
+        {courses.map((c) => <option key={c.id} value={c.id}>{c.code ? `${c.name} (${c.code})` : c.name}</option>)}
+        <option value={NEW}>+ New course…</option>
+      </select>
+      {value.course === NEW && (
+        <input aria-label="New course name" value={value.newCourse} required maxLength={120} placeholder="New course name" autoFocus
+          onChange={(e) => onChange({ ...value, newCourse: e.target.value })} />
+      )}
+    </div>
+  );
+}
+
+/** ExamSprint "Exams" tab: add (feature 1), edit and delete exams. Each exam belongs to one of the student's courses. */
 export default function ExamsPage() {
   const { plan, setPlan, loadError } = usePlan();
   const add = useAction();
   const list = useAction();
-  const [draft, setDraft] = useState<Draft>({ subject: "", exam_date: "", difficulty: 3 });
+  const [courses, setCourses] = useState<Course[] | null>(null);
+  const [draft, setDraft] = useState<Draft>({ course: "", newCourse: "", exam_date: "", difficulty: 3 });
   const [editing, setEditing] = useState<string | null>(null);
-  const [edit, setEdit] = useState<Draft>({ subject: "", exam_date: "", difficulty: 3 });
+  const [edit, setEdit] = useState<Draft>({ course: KEEP, newCourse: "", exam_date: "", difficulty: 3 });
   const today = localToday();
   const reload = () => api<StudyPlan>(`/api/planner/plan?today=${today}`);
+  const loadCourses = () => api<Course[]>("/api/courses").then(setCourses);
+
+  useEffect(() => {
+    api<Course[]>("/api/courses").then(setCourses).catch(() => setCourses([]));
+  }, []);
+  // Without courses yet, the form starts on "New course".
+  const draftCourse = draft.course || (courses && courses.length === 0 ? NEW : "");
+  const shownDraft = { ...draft, course: draftCourse };
 
   async function addExam(event: FormEvent) {
     event.preventDefault();
     const ok = await add.run(async () => {
-      await api<Exam>(`/api/planner/exams?today=${today}`, { method: "POST", body: JSON.stringify(draft) });
+      await api<Exam>(`/api/planner/exams?today=${today}`, {
+        method: "POST",
+        body: JSON.stringify({ ...courseFields(shownDraft), exam_date: draft.exam_date, difficulty: draft.difficulty }),
+      });
+      await loadCourses();
       return reload();
     }, setPlan);
-    if (ok) setDraft({ subject: "", exam_date: "", difficulty: 3 });
+    if (ok) setDraft({ course: "", newCourse: "", exam_date: "", difficulty: 3 });
   }
 
   function startEdit(exam: Exam) {
     setEditing(exam.id);
-    setEdit({ subject: exam.subject, exam_date: exam.exam_date, difficulty: exam.difficulty });
+    setEdit({ course: exam.course_id ?? KEEP, newCourse: "", exam_date: exam.exam_date, difficulty: exam.difficulty });
   }
 
   async function saveEdit(exam: Exam) {
     const ok = await list.run(async () => {
-      await api<Exam>(`/api/planner/exams/${exam.id}?today=${today}`, { method: "PATCH", body: JSON.stringify(edit) });
+      const course = edit.course === exam.course_id ? {} : courseFields(edit);
+      await api<Exam>(`/api/planner/exams/${exam.id}?today=${today}`, {
+        method: "PATCH",
+        body: JSON.stringify({ ...course, exam_date: edit.exam_date, difficulty: edit.difficulty }),
+      });
+      await loadCourses();
       return reload();
     }, setPlan);
     if (ok) setEditing(null);
@@ -58,7 +106,7 @@ export default function ExamsPage() {
         <div className="pageTitle">
           <span className="eyebrow">Exam planner · Exams</span>
           <h1>Your exam session.</h1>
-          <p>Add every exam with its date and how hard it is for you. Harder exams get more study hours: difficulty × 3 hours.</p>
+          <p>Pick the course, the exam date and how hard it is for you. Harder exams get more study hours: difficulty × 3 hours.</p>
         </div>
 
         {loadError && <div className="empty"><h2>Could not load your exams</h2><p>{loadError}</p><button onClick={() => window.location.reload()}>Try again</button></div>}
@@ -70,8 +118,8 @@ export default function ExamsPage() {
               <div className="panelHeader"><h2>Add an exam</h2></div>
               <form className="examForm" onSubmit={addExam}>
                 <label>
-                  Subject
-                  <input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} required maxLength={120} placeholder="e.g. Calculus II" />
+                  Course
+                  <CoursePicker courses={courses ?? []} value={shownDraft} onChange={setDraft} />
                 </label>
                 <label>
                   Exam date
@@ -100,7 +148,8 @@ export default function ExamsPage() {
                 <ul className="examList">
                   {plan.exams.map((exam) => editing === exam.id ? (
                     <li key={exam.id} className="editing">
-                      <input aria-label="Subject" value={edit.subject} maxLength={120} onChange={(e) => setEdit({ ...edit, subject: e.target.value })} />
+                      <CoursePicker courses={courses ?? []} value={edit} onChange={setEdit}
+                        keepLabel={exam.course_id ? undefined : `${exam.subject} (no course)`} />
                       <input aria-label="Exam date" type="date" min={today} value={edit.exam_date} onChange={(e) => setEdit({ ...edit, exam_date: e.target.value })} />
                       <select aria-label="Difficulty" value={edit.difficulty} onChange={(e) => setEdit({ ...edit, difficulty: Number(e.target.value) })}>
                         {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{DIFFICULTY[level]}</option>)}
@@ -112,7 +161,7 @@ export default function ExamsPage() {
                     </li>
                   ) : (
                     <li key={exam.id} className={exam.days_left < 0 ? "past" : ""}>
-                      <strong>{exam.subject}</strong>
+                      <strong>{exam.subject}{!exam.course_id && <span className="muted noCourse"> · no course</span>}</strong>
                       <span>{dayLabel(exam.exam_date)}</span>
                       <span className="deadlineBadge">{examCountdown(exam.days_left)}</span>
                       <span className="difficulty" title={`Difficulty ${exam.difficulty} of 5`} aria-label={`Difficulty ${exam.difficulty} of 5`}>

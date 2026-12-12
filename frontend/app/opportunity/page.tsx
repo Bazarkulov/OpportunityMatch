@@ -3,7 +3,8 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Nav from "@/components/Nav";
-import { api, ApiError, errorMessage, Opportunity, Recommendation, requireAuth } from "@/lib/api";
+import TrackButton from "@/components/TrackButton";
+import { api, ApiError, Application, errorMessage, Opportunity, Recommendation, requireAuth } from "@/lib/api";
 import { deadlineLabel } from "@/lib/format";
 
 // The page lives at /opportunity/?id=<id> (a query string, not /opportunities/<id>) so the site can be
@@ -21,9 +22,11 @@ function Detail() {
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [applications, setApplications] = useState<Application[] | null>(null);
 
   useEffect(() => {
     requireAuth(router);
+    api<Application[]>("/api/applications").then(setApplications).catch(() => setApplications([]));
     api<Opportunity>(`/api/opportunities/${id}`).then(setOpportunity).catch((e) => setError(errorMessage(e)));
     // The match is optional: without a profile the listing is still shown.
     api<Recommendation>(`/api/recommendations/${id}`)
@@ -63,6 +66,7 @@ function Detail() {
       <div className="actions">
         <a className="button" href={opportunity.source_url} target="_blank" rel="noreferrer">View original & apply ↗</a>
         <button className="secondary" disabled={busy} onClick={toggle}>{busy ? "Saving…" : opportunity.saved ? "Saved ✓" : "Save opportunity"}</button>
+        {applications && <TrackButton opportunityId={opportunity.id} application={applications.find((a) => a.opportunity_id === opportunity.id)} />}
       </div>
       {saveError && <p className="error" role="alert">{saveError}</p>}
       <hr />

@@ -1,7 +1,6 @@
--- PostgreSQL schema of StudentHub (Opportunities + ExamSprint study planner).
+-- PostgreSQL schema of StudentHub (Opportunities, ExamSprint study planner, calendar and to-do, application tracker).
 -- Generated from backend/models.py with:  python -m backend.init_db --sql > docs/schema.sql
 -- The app creates these tables itself (python -m backend.init_db); this file is for reading.
-
 CREATE TABLE collection_runs (
 	id UUID NOT NULL, 
 	started_at TIMESTAMP WITH TIME ZONE NOT NULL, 
@@ -71,6 +70,42 @@ CREATE TABLE users (
 
 CREATE UNIQUE INDEX ix_users_email ON users (email);
 
+CREATE TABLE applications (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	opportunity_id UUID, 
+	title VARCHAR(500) NOT NULL, 
+	organization VARCHAR(300) NOT NULL, 
+	url TEXT, 
+	status VARCHAR(20) NOT NULL, 
+	deadline DATE, 
+	applied_on DATE, 
+	notes TEXT, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_application_user_opportunity UNIQUE (user_id, opportunity_id), 
+	CONSTRAINT ck_application_status CHECK (status IN ('planning', 'applied', 'interview', 'offer', 'rejected')), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+	FOREIGN KEY(opportunity_id) REFERENCES opportunities (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_applications_user_id ON applications (user_id);
+
+CREATE TABLE courses (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	name VARCHAR(120) NOT NULL, 
+	code VARCHAR(30), 
+	instructor VARCHAR(120), 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_course_user_name UNIQUE (user_id, name), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_courses_user_id ON courses (user_id);
+
 CREATE TABLE days_off (
 	id UUID NOT NULL, 
 	user_id UUID NOT NULL, 
@@ -82,20 +117,6 @@ CREATE TABLE days_off (
 );
 
 CREATE INDEX ix_days_off_user_id ON days_off (user_id);
-
-CREATE TABLE exams (
-	id UUID NOT NULL, 
-	user_id UUID NOT NULL, 
-	subject VARCHAR(120) NOT NULL, 
-	exam_date DATE NOT NULL, 
-	difficulty INTEGER NOT NULL, 
-	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
-	PRIMARY KEY (id), 
-	CONSTRAINT ck_exam_difficulty CHECK (difficulty BETWEEN 1 AND 5), 
-	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
-);
-
-CREATE INDEX ix_exams_user_id ON exams (user_id);
 
 CREATE TABLE saved_opportunities (
 	id UUID NOT NULL, 
@@ -160,6 +181,52 @@ CREATE TABLE weekly_availability (
 );
 
 CREATE INDEX ix_weekly_availability_user_id ON weekly_availability (user_id);
+
+CREATE TABLE exams (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	subject VARCHAR(120) NOT NULL, 
+	exam_date DATE NOT NULL, 
+	difficulty INTEGER NOT NULL, 
+	course_id UUID, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT ck_exam_difficulty CHECK (difficulty BETWEEN 1 AND 5), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+	FOREIGN KEY(course_id) REFERENCES courses (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_exams_course_id ON exams (course_id);
+
+CREATE INDEX ix_exams_user_id ON exams (user_id);
+
+CREATE TABLE tasks (
+	id UUID NOT NULL, 
+	user_id UUID NOT NULL, 
+	title VARCHAR(200) NOT NULL, 
+	category VARCHAR(20) NOT NULL, 
+	priority VARCHAR(10) NOT NULL, 
+	due_date DATE, 
+	start_time TIME WITHOUT TIME ZONE, 
+	end_time TIME WITHOUT TIME ZONE, 
+	location VARCHAR(200), 
+	notes TEXT, 
+	course_id UUID, 
+	done BOOLEAN NOT NULL, 
+	done_at TIMESTAMP WITH TIME ZONE, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT ck_task_category CHECK (category IN ('assignment', 'meeting', 'errand', 'housework', 'personal', 'other')), 
+	CONSTRAINT ck_task_priority CHECK (priority IN ('low', 'normal', 'high')), 
+	CONSTRAINT ck_task_time_order CHECK (end_time IS NULL OR (start_time IS NOT NULL AND end_time > start_time)), 
+	CONSTRAINT ck_task_time_needs_date CHECK (start_time IS NULL OR due_date IS NOT NULL), 
+	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+	FOREIGN KEY(course_id) REFERENCES courses (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_tasks_course_id ON tasks (course_id);
+
+CREATE INDEX ix_tasks_user_due_date ON tasks (user_id, due_date);
 
 CREATE TABLE study_tasks (
 	id UUID NOT NULL, 

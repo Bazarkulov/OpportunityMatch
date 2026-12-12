@@ -1,7 +1,9 @@
 """Database tables (PostgreSQL).
 
-Two modules share the users table: Opportunities (profiles, listings, saved) and the
-ExamSprint study planner (exams, study_tasks, weekly_availability, days_off, study_settings).
+Modules sharing the users table:
+  Opportunities: student_profiles, opportunities, saved_opportunities, applications
+  ExamSprint study planner: courses, exams, study_tasks, weekly_availability, days_off, study_settings
+  Calendar & to-do: tasks (the calendar itself is read from all modules)
 
 Requirement columns use NULL and [] with different meanings:
   NULL -> the listing did not publish this requirement (eligibility becomes "uncertain")
@@ -9,10 +11,10 @@ Requirement columns use NULL and [] with different meanings:
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from uuid import uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, Time, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -154,6 +156,19 @@ class CollectionRun(Base):
 
 # --- ExamSprint study planner -------------------------------------------------------------------
 
+class Course(Base):
+    """A course the student takes. Exams and to-do tasks (e.g. assignments) can belong to one."""
+    __tablename__ = "courses"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_course_user_name"),)
+
+    id: Mapped[str] = uuid_primary_key()
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    code: Mapped[str | None] = mapped_column(String(30))  # e.g. "ISE4133"
+    instructor: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = timestamp()
+
+
 class Exam(Base):
     """An exam the student is preparing for."""
     __tablename__ = "exams"
@@ -164,9 +179,12 @@ class Exam(Base):
     subject: Mapped[str] = mapped_column(String(120))
     exam_date: Mapped[date] = mapped_column(Date)
     difficulty: Mapped[int] = mapped_column(Integer)  # 1 = easy ... 5 = very hard
+    # Added after the first release: see MIGRATIONS in backend/database.py. NULL = exam without a course.
+    course_id: Mapped[str | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"), index=True)
     created_at: Mapped[datetime] = timestamp()
 
     tasks: Mapped[list[StudyTask]] = relationship(back_populates="exam", cascade="all, delete-orphan", passive_deletes=True)
+    course: Mapped[Course | None] = relationship()
 
 
 class StudyTask(Base):
@@ -225,3 +243,66 @@ class StudySettings(Base):
     plan_signature: Mapped[str | None] = mapped_column(String(64))
     plan_daily_hours: Mapped[int | None] = mapped_column(Integer)  # one limit for every day, if the plan used one
     plan_generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# --- Opportunities: application tracker ----------------------------------------------------------
+
+APPLICATION_STATUSES = ("planning", "applied", "interview", "offer", "rejected")
+
+
+class Application(Base):
+    """An application the student is working on: from a listing in the app, or added by hand."""
+    __tablename__ = "applications"
+    __table_args__ = (
+        UniqueConstraint("user_id", "opportunity_id", name="uq_application_user_opportunity"),  # NULLs may repeat
+        CheckConstraint("status IN ('planning', 'applied', 'interview', 'offer', 'rejected')", name="ck_application_status"),
+    )
+
+    id: Mapped[str] = uuid_primary_key()
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    opportunity_id: Mapped[str | None] = mapped_column(ForeignKey("opportunities.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(500))
+    organization: Mapped[str] = mapped_column(String(300))
+    url: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="planning")
+    deadline: Mapped[date | None] = mapped_column(Date)
+    applied_on: Mapped[date | None] = mapped_column(Date)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = timestamp()
+    updated_at: Mapped[datetime] = timestamp(onupdate=utcnow)
+
+
+# --- Calendar & to-do ----------------------------------------------------------------------------
+
+TASK_CATEGORIES = ("assignment", "meeting", "errand", "housework", "personal", "other")
+TASK_PRIORITIES = ("low", "normal", "high")
+
+
+class Task(Base):
+    """A to-do item: an assignment, a meeting, housework, going somewhere... With a date it shows on the
+    calendar; with a start time it is placed in the day's timeline."""
+    __tablename__ = "tasks"
+    __table_args__ = (
+        CheckConstraint("category IN ('assignment', 'meeting', 'errand', 'housework', 'personal', 'other')", name="ck_task_category"),
+        CheckConstraint("priority IN ('low', 'normal', 'high')", name="ck_task_priority"),
+        CheckConstraint("end_time IS NULL OR (start_time IS NOT NULL AND end_time > start_time)", name="ck_task_time_order"),
+        CheckConstraint("start_time IS NULL OR due_date IS NOT NULL", name="ck_task_time_needs_date"),
+        Index("ix_tasks_user_due_date", "user_id", "due_date"),
+    )
+
+    id: Mapped[str] = uuid_primary_key()
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(20), default="other")
+    priority: Mapped[str] = mapped_column(String(10), default="normal")
+    due_date: Mapped[date | None] = mapped_column(Date)  # NULL = some day, no date yet
+    start_time: Mapped[time | None] = mapped_column(Time)
+    end_time: Mapped[time | None] = mapped_column(Time)
+    location: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+    course_id: Mapped[str | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"), index=True)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = timestamp()
+
+    course: Mapped[Course | None] = relationship()

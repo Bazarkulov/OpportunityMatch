@@ -48,7 +48,7 @@ export type Dashboard = {
 // --- ExamSprint study planner (backend/routers/planner.py) ---
 
 export type Exam = {
-  id: string; subject: string; exam_date: string; difficulty: number; days_left: number;
+  id: string; subject: string; course_id: string | null; exam_date: string; difficulty: number; days_left: number;
   target_hours: number; planned_hours: number; done_hours: number; unscheduled_hours: number;
 };
 
@@ -77,6 +77,34 @@ export type StudyStats = {
   daily: { day: string; planned_hours: number; done_hours: number }[];
   exams: { exam_id: string; subject: string; exam_date: string; days_left: number; target_hours: number;
     planned_hours: number; done_hours: number; readiness_percent: number }[];
+};
+
+// --- Courses, to-do, applications, calendar ---
+
+export type Course = { id: string; name: string; code: string | null; instructor: string | null; exam_count: number; open_task_count: number };
+
+export type TaskCategory = "assignment" | "meeting" | "errand" | "housework" | "personal" | "other";
+export type TaskPriority = "low" | "normal" | "high";
+
+export type Task = {
+  id: string; title: string; category: TaskCategory; priority: TaskPriority;
+  due_date: string | null; start_time: string | null; end_time: string | null;
+  location: string | null; notes: string | null; course_id: string | null; course_name: string | null; done: boolean;
+};
+
+export type ApplicationStatus = "planning" | "applied" | "interview" | "offer" | "rejected";
+
+export type Application = {
+  id: string; opportunity_id: string | null; title: string; organization: string; url: string | null;
+  status: ApplicationStatus; deadline: string | null; applied_on: string | null; notes: string | null;
+  sample: boolean; updated_at: string;
+};
+
+export type CalendarKind = "exam" | "study" | "task" | "application" | "deadline" | "day_off";
+
+export type CalendarItem = {
+  id: string; kind: CalendarKind; category: string | null; title: string; subtitle: string | null;
+  day: string; start_time: string | null; end_time: string | null; done: boolean; link: string;
 };
 
 /** An API failure that keeps the HTTP status, so pages can tell "no profile yet" (409) from other errors. */

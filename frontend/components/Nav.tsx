@@ -7,12 +7,12 @@ type Tab = { href: string; label: string };
 /** StudentHub's modules. A module is active for every page under its `paths`; its tabs show below the header. */
 const MODULES: { label: string; href: string; paths: string[]; tabs: Tab[] }[] = [
   {
-    label: "Opportunities",
-    href: "/feed",
-    paths: ["/feed", "/saved", "/opportunity"],
+    label: "Calendar",
+    href: "/calendar",
+    paths: ["/calendar", "/todo"],
     tabs: [
-      { href: "/feed", label: "Discover" },
-      { href: "/saved", label: "Saved" },
+      { href: "/calendar", label: "Calendar" },
+      { href: "/todo", label: "To-do" },
     ],
   },
   {
@@ -22,9 +22,19 @@ const MODULES: { label: string; href: string; paths: string[]; tabs: Tab[] }[] =
     tabs: [
       { href: "/planner", label: "Study plan" },
       { href: "/planner/exams", label: "Exams" },
-      { href: "/planner/calendar", label: "Calendar" },
+      { href: "/planner/courses", label: "Courses" },
       { href: "/planner/stats", label: "Statistics" },
       { href: "/planner/availability", label: "Availability" },
+    ],
+  },
+  {
+    label: "Opportunities",
+    href: "/feed",
+    paths: ["/feed", "/saved", "/applications", "/opportunity"],
+    tabs: [
+      { href: "/feed", label: "Discover" },
+      { href: "/saved", label: "Saved" },
+      { href: "/applications", label: "Applications" },
     ],
   },
 ];

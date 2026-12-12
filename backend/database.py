@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from backend.config import get_settings
@@ -25,10 +25,22 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
+# Columns added to tables that already exist in deployed databases. `create_all` only creates missing
+# tables, never missing columns, so these run after it on every start. Each one must be safe to repeat.
+MIGRATIONS = (
+    # v3.1: exams can belong to a course
+    "ALTER TABLE exams ADD COLUMN IF NOT EXISTS course_id UUID REFERENCES courses (id) ON DELETE SET NULL",
+    "CREATE INDEX IF NOT EXISTS ix_exams_course_id ON exams (course_id)",
+)
+
+
 def create_tables() -> None:
-    """Create any missing tables. Existing tables are left untouched."""
+    """Create any missing tables, then apply MIGRATIONS. Existing data is left untouched."""
     from backend import models  # noqa: F401  (registers the tables on Base.metadata)
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        for statement in MIGRATIONS:
+            connection.execute(text(statement))
 
 
 def drop_tables() -> None:

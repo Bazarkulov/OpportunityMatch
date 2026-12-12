@@ -15,6 +15,7 @@ from backend.database import get_db
 from backend.dependencies import get_current_user
 from backend.ical import CalendarEvent, build_ics
 from backend.models import DayOff, Exam, StudySettings, StudyTask, User, WeeklyAvailability, utcnow
+from backend.routers.courses import find_course, get_or_create_course
 from backend.planner import DEFAULT_DAILY_HOURS, ExamInput, StudySession, build_plan, study_streak, target_hours
 from backend.schemas import (AvailabilityOut, AvailabilityUpdate, DayOffCreate, DayOffOut, ExamCreate, ExamOut,
                              ExamUpdate, PlanOut, PlanRequest, StatsOut, TaskUpdate)
@@ -98,7 +99,8 @@ def exam_out(exam: Exam, tasks: list[StudyTask], today: date) -> dict:
     done = sum(t.hours for t in tasks if t.done)
     upcoming = exam.exam_date > today
     return {
-        "id": exam.id, "subject": exam.subject, "exam_date": exam.exam_date, "difficulty": exam.difficulty,
+        "id": exam.id, "subject": exam.subject, "course_id": exam.course_id,
+        "exam_date": exam.exam_date, "difficulty": exam.difficulty,
         "days_left": (exam.exam_date - today).days,
         "target_hours": target_hours(exam.difficulty),
         "planned_hours": planned, "done_hours": done,
@@ -162,7 +164,13 @@ def add_exam(body: ExamCreate, today: date | None = Query(None),
              user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     today = resolve_today(today)
     check_future_date(body.exam_date, today, "exam date")
-    exam = Exam(user_id=user.id, subject=body.subject, exam_date=body.exam_date, difficulty=body.difficulty)
+    course = None
+    if body.course_id:
+        course = find_course(db, user, body.course_id)
+    elif body.new_course:
+        course = get_or_create_course(db, user, body.new_course)
+    exam = Exam(user_id=user.id, subject=course.name if course else body.subject, course_id=course.id if course else None,
+                exam_date=body.exam_date, difficulty=body.difficulty)
     db.add(exam)
     db.commit()
     return exam_out(exam, [], today)
@@ -180,8 +188,14 @@ def update_exam(exam_id: str, body: ExamUpdate, today: date | None = Query(None)
         exam.exam_date = body.exam_date
         db.execute(delete(StudyTask).where(StudyTask.exam_id == exam.id, StudyTask.done.is_(False),
                                            StudyTask.day >= body.exam_date))
-    if body.subject is not None:
-        exam.subject = body.subject
+    if sum(x is not None for x in (body.subject, body.course_id, body.new_course)) > 1:
+        raise HTTPException(422, "Choose a course, add a new course, or enter a subject")
+    if body.course_id is not None or body.new_course is not None:
+        course = find_course(db, user, body.course_id) if body.course_id else get_or_create_course(db, user, body.new_course.strip())
+        exam.course_id, exam.subject = course.id, course.name
+    elif body.subject is not None:
+        exam.subject = " ".join(body.subject.split())
+        exam.course_id = None
     if body.difficulty is not None:
         exam.difficulty = body.difficulty
     db.commit()

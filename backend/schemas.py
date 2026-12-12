@@ -1,7 +1,7 @@
 """API request and response shapes (validated by Pydantic)."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
@@ -158,22 +158,57 @@ class DashboardOut(BaseModel):
 
 # --- ExamSprint study planner -------------------------------------------------------------------
 
+def clean_text(value: str | None) -> str | None:
+    """Collapse whitespace; empty text becomes None."""
+    if value is None:
+        return None
+    value = " ".join(value.split())
+    return value or None
+
+
+class CourseCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    code: str | None = Field(None, max_length=30)
+    instructor: str | None = Field(None, max_length=120)
+
+    @model_validator(mode="after")
+    def clean(self) -> "CourseCreate":
+        self.name, self.code, self.instructor = clean_text(self.name), clean_text(self.code), clean_text(self.instructor)
+        if not self.name:
+            raise ValueError("Course name must not be empty")
+        return self
+
+
+class CourseOut(BaseModel):
+    id: str
+    name: str
+    code: str | None
+    instructor: str | None
+    exam_count: int
+    open_task_count: int
+
+
 class ExamCreate(BaseModel):
-    subject: str = Field(min_length=1, max_length=120)
+    """An exam for an existing course (`course_id`), a new course (`new_course`), or just a `subject`."""
+    subject: str | None = Field(None, max_length=120)
+    course_id: str | None = None
+    new_course: str | None = Field(None, max_length=120)
     exam_date: date
     difficulty: int = Field(ge=1, le=5)
 
     @model_validator(mode="after")
-    def clean_subject(self) -> "ExamCreate":
-        self.subject = " ".join(self.subject.split())
-        if not self.subject:
-            raise ValueError("Subject must not be empty")
+    def one_subject(self) -> "ExamCreate":
+        self.subject, self.new_course = clean_text(self.subject), clean_text(self.new_course)
+        if sum(x is not None for x in (self.subject, self.course_id, self.new_course)) != 1:
+            raise ValueError("Choose a course, add a new course, or enter a subject")
         return self
 
 
 class ExamUpdate(BaseModel):
     """Change an exam; fields that are left out stay as they are."""
     subject: str | None = Field(None, min_length=1, max_length=120)
+    course_id: str | None = None
+    new_course: str | None = Field(None, max_length=120)
     exam_date: date | None = None
     difficulty: int | None = Field(None, ge=1, le=5)
 
@@ -189,6 +224,7 @@ class ExamUpdate(BaseModel):
 class ExamOut(BaseModel):
     id: str
     subject: str
+    course_id: str | None
     exam_date: date
     difficulty: int
     days_left: int
@@ -294,6 +330,139 @@ class StatsOut(BaseModel):
 
 class TaskUpdate(BaseModel):
     done: bool
+
+
+# --- Application tracker ------------------------------------------------------------------------
+
+ApplicationStatus = Literal["planning", "applied", "interview", "offer", "rejected"]
+
+
+class ApplicationCreate(BaseModel):
+    """Track a listing from the app (`opportunity_id`), or add one by hand (`title` + `organization`)."""
+    opportunity_id: str | None = None
+    title: str | None = Field(None, max_length=500)
+    organization: str | None = Field(None, max_length=300)
+    url: str | None = Field(None, max_length=2000)
+    deadline: date | None = None
+    status: ApplicationStatus = "planning"
+    notes: str | None = Field(None, max_length=5000)
+
+    @model_validator(mode="after")
+    def listing_or_manual(self) -> "ApplicationCreate":
+        self.title, self.organization, self.url = clean_text(self.title), clean_text(self.organization), clean_text(self.url)
+        if self.opportunity_id is None and not (self.title and self.organization):
+            raise ValueError("Enter the position and the organization")
+        if self.url and not self.url.startswith(("http://", "https://")):
+            raise ValueError("The link must start with http:// or https://")
+        return self
+
+
+class ApplicationUpdate(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=500)
+    organization: str | None = Field(None, min_length=1, max_length=300)
+    url: str | None = Field(None, max_length=2000)
+    status: ApplicationStatus | None = None
+    deadline: date | None = None
+    applied_on: date | None = None
+    notes: str | None = Field(None, max_length=5000)
+
+    @model_validator(mode="after")
+    def check_url(self) -> "ApplicationUpdate":
+        if self.url and not self.url.strip().startswith(("http://", "https://")):
+            raise ValueError("The link must start with http:// or https://")
+        return self
+
+
+class ApplicationOut(BaseModel):
+    id: str
+    opportunity_id: str | None
+    title: str
+    organization: str
+    url: str | None
+    status: ApplicationStatus
+    deadline: date | None
+    applied_on: date | None
+    notes: str | None
+    sample: bool  # the linked listing is demonstration data
+    updated_at: datetime
+
+
+# --- To-do tasks -------------------------------------------------------------------------------
+
+TaskCategory = Literal["assignment", "meeting", "errand", "housework", "personal", "other"]
+TaskPriority = Literal["low", "normal", "high"]
+
+
+class TaskBase(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    category: TaskCategory = "other"
+    priority: TaskPriority = "normal"
+    due_date: date | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    location: str | None = Field(None, max_length=200)
+    notes: str | None = Field(None, max_length=5000)
+    course_id: str | None = None
+
+    @model_validator(mode="after")
+    def check(self) -> "TaskBase":
+        self.title, self.location = clean_text(self.title), clean_text(self.location)
+        if not self.title:
+            raise ValueError("Title must not be empty")
+        if self.start_time and not self.due_date:
+            raise ValueError("A task with a time needs a date")
+        if self.end_time and not self.start_time:
+            raise ValueError("Add a start time before an end time")
+        if self.start_time and self.end_time and self.end_time <= self.start_time:
+            raise ValueError("The end time must be after the start time")
+        return self
+
+
+class TaskCreate(TaskBase):
+    pass
+
+
+class TaskUpdateBody(TaskBase):
+    """Full replacement of a task's fields, plus `done`."""
+    done: bool = False
+
+
+class TaskDone(BaseModel):
+    done: bool
+
+
+class TaskOut(BaseModel):
+    id: str
+    title: str
+    category: TaskCategory
+    priority: TaskPriority
+    due_date: date | None
+    start_time: time | None
+    end_time: time | None
+    location: str | None
+    notes: str | None
+    course_id: str | None
+    course_name: str | None
+    done: bool
+
+
+# --- Calendar ----------------------------------------------------------------------------------
+
+CalendarKind = Literal["exam", "study", "task", "application", "deadline", "day_off"]
+
+
+class CalendarItem(BaseModel):
+    """One thing on the calendar, from any module."""
+    id: str  # "<kind>-<row id>"
+    kind: CalendarKind
+    category: str | None  # task category, or application status
+    title: str
+    subtitle: str | None
+    day: date
+    start_time: time | None
+    end_time: time | None
+    done: bool
+    link: str  # page of the website that manages this item
 
 
 # --- Collection ---------------------------------------------------------------------------------

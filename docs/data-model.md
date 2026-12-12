@@ -8,7 +8,10 @@ users ──1:1── student_profiles
   │
   ├──1:N── saved_opportunities ──N:1── opportunities
   │
-  ├──1:N── exams ──1:N── study_tasks          (ExamSprint study planner)
+  ├──1:N── applications ──N:1── opportunities (optional link; application tracker)
+  │
+  ├──1:N── courses ──1:N── exams ──1:N── study_tasks   (ExamSprint study planner)
+  │           └─────1:N── tasks                        (to-do; course link optional)
   ├──1:N── weekly_availability (max 7 rows), days_off
   └──1:1── study_settings
 
@@ -22,11 +25,14 @@ collection_runs   (log of each collection run)
 | `opportunities` | Listings from all sources | UNIQUE `(source, external_id)`; `fingerprint` index for cross-source duplicates; index on `(active, deadline)`; CHECK `minimum_gpa >= 0` |
 | `saved_opportunities` | Junction table: which user saved which listing | UNIQUE `(user_id, opportunity_id)`; both foreign keys `ON DELETE CASCADE` |
 | `collection_runs` | Audit log of collection runs | CHECK on `status` |
-| `exams` | Study planner: a student's exam (subject, date, difficulty) | `user_id` `ON DELETE CASCADE`; CHECK `difficulty BETWEEN 1 AND 5` |
+| `courses` | The student's courses (name, optional code and instructor) | UNIQUE `(user_id, name)`; `user_id` `ON DELETE CASCADE` |
+| `exams` | Study planner: a student's exam (subject, date, difficulty, optional course) | `user_id` `ON DELETE CASCADE`; `course_id` `ON DELETE SET NULL`; CHECK `difficulty BETWEEN 1 AND 5` |
 | `study_tasks` | Study planner: hours of one exam on one day, with `done` | UNIQUE `(exam_id, day)`; CHECK `hours > 0`; `exam_id` and `user_id` `ON DELETE CASCADE`; index on `(user_id, day)` |
 | `weekly_availability` | Study planner: hours the student can study on each weekday | UNIQUE `(user_id, weekday)`; CHECK `weekday BETWEEN 0 AND 6`, `hours BETWEEN 0 AND 12`; a missing weekday means 6 h |
 | `days_off` | Study planner: dates with no study, with an optional reason | UNIQUE `(user_id, day)` |
 | `study_settings` | Study planner: fingerprint of the inputs of the last generated plan | `user_id` is the primary key (one row per user) |
+| `tasks` | To-do: assignment, meeting, errand, housework, personal or other task, with optional date, times, place, notes and course | CHECK on `category` and `priority`; CHECK `end_time > start_time`; CHECK a time needs a date; `course_id` `ON DELETE SET NULL`; index on `(user_id, due_date)` |
+| `applications` | Application tracker: one application and its stage | CHECK `status IN (planning, applied, interview, offer, rejected)`; UNIQUE `(user_id, opportunity_id)`; `opportunity_id` `ON DELETE SET NULL` (manual applications have none) |
 
 ## Design decisions
 
@@ -49,8 +55,16 @@ collection_runs   (log of each collection run)
 - **Outdated plan detection by fingerprint**: when a plan is generated, a SHA-256 hash of its inputs (exams,
   hours per weekday, days off) is stored in `study_settings`. If the hash of the current inputs differs, the
   plan is shown as outdated. This needs no timestamps on the other tables.
-- **New tables only**: the planner added tables without changing existing ones, so an existing database
-  (local or hosted) gets them automatically when the app starts (`create_tables()`), with no migration.
+- **Schema changes without a migration tool**: new tables are created automatically when the app starts
+  (`create_tables()` creates only the missing ones). The one column added to an existing table,
+  `exams.course_id`, is added by a short list of `ALTER TABLE … ADD COLUMN IF NOT EXISTS` statements
+  (`MIGRATIONS` in `backend/database.py`) that also run at startup and do nothing the second time. A
+  hosted database therefore updates itself on the next deploy. A larger project would use Alembic.
+- **Calendar not stored**: the calendar has no table of its own. `GET /api/calendar` reads exams, study
+  sessions, tasks, application deadlines, saved-listing deadlines and days off for the visible range, so
+  an item cannot be out of sync with the page where it is edited.
+- **Applications copy the listing**: tracking a listing copies its title, organization, link and deadline,
+  so the application stays readable if the listing is later removed (`opportunity_id` becomes NULL).
 
 ## Feed pipeline
 

@@ -1,6 +1,7 @@
 """StudentHub API: creates the FastAPI app and plugs in the routers.
 
-Modules: Opportunities (profile, recommendations, saved, dashboard) and ExamSprint (study planner).
+Modules: Opportunities (profile, recommendations, saved, applications), ExamSprint (courses, study planner),
+and Calendar & to-do (tasks, the combined calendar). The dashboard is the Home page.
 
 Run with:  python -m uvicorn backend.main:app --reload
 Interactive API docs: http://localhost:8000/docs
@@ -19,7 +20,8 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import get_settings
 from backend.database import create_tables, engine
-from backend.routers import auth, collection, dashboard, opportunities, planner, profile, saved
+from backend.routers import (applications, auth, calendar, collection, courses, dashboard, opportunities, planner, profile,
+                             saved, tasks)
 
 
 @asynccontextmanager
@@ -28,7 +30,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="StudentHub API", version="3.0.0", lifespan=lifespan)
+app = FastAPI(title="StudentHub API", version="3.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().csv(get_settings().cors_origins),
@@ -36,7 +38,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for module in (auth, profile, opportunities, saved, dashboard, planner, collection):
+for module in (auth, profile, opportunities, saved, applications, dashboard, courses, planner, tasks, calendar, collection):
     app.include_router(module.router)
 
 

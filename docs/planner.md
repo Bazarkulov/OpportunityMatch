@@ -1,20 +1,27 @@
 # ExamSprint study planner
 
-The student enters exams (subject, date, difficulty 1–5) and when they can study. The app turns them
+The student enters exams (course, date, difficulty 1–5) and when they can study. The app turns them
 into a day-by-day study plan such as `Mon 14 Dec: Calculus II 5h, Physics 1h`, and tracks progress as
 sessions are ticked off.
 
 Sub-tabs of the Exam planner: **Study plan** (generate, tick off) · **Exams** (add, edit, delete) ·
-**Calendar** (month view, .ics export) · **Statistics** (streak, hours, readiness) · **Availability**
-(hours per weekday, days off).
+**Courses** (the student's course list) · **Statistics** (streak, hours, readiness) · **Availability**
+(hours per weekday, days off). Exams and study sessions also appear in the main **Calendar** tab.
+
+**Courses.** An exam is linked to one of the student's courses (`exams.course_id`). The exam form lists
+the courses and has "+ New course…", which creates the course and links the exam in one request
+(`new_course`); adding the same name again reuses the existing course (names are unique per student,
+ignoring case). `exams.subject` keeps the course name, so the plan and the calendar need no join, and
+renaming a course updates its exams. Deleting a course keeps its exams and tasks, unlinked.
 
 | Part | File |
 |---|---|
 | Hour-allocation algorithm and streak (pure functions, no database) | `backend/planner.py` |
 | Calendar export (.ics, RFC 5545) | `backend/ical.py` |
 | API: exams, plan, tasks, availability, days off, calendar, statistics | `backend/routers/planner.py` |
+| API: courses | `backend/routers/courses.py` |
 | Tables `exams`, `study_tasks`, `weekly_availability`, `days_off`, `study_settings` | `backend/models.py` (see `docs/data-model.md`) |
-| Pages | `frontend/app/planner/` (`page.tsx` = Study plan, `exams/`, `calendar/`, `stats/`, `availability/`) |
+| Pages | `frontend/app/planner/` (`page.tsx` = Study plan, `exams/`, `courses/`, `stats/`, `availability/`) |
 | Tests | `tests/test_planner.py` (algorithm, streak, .ics), `tests/test_planner_api.py` (API + database) |
 
 ## Algorithm
@@ -79,6 +86,10 @@ Tue 22 Dec: English Writing 1h
 `GET /api/planner/calendar.ics` returns an iCalendar file: one all-day event per exam ("Exam: Physics")
 and per study session ("Study Physics (3h)"). Sessions are all-day because the planner assigns hours to
 days, not clock times. Text is escaped and long lines are folded as RFC 5545 requires.
+
+The main Calendar tab uses `GET /api/calendar/export.ics` instead, which also includes tasks (timed
+tasks get a start and end time), application deadlines and saved-listing deadlines, from 30 days ago to
+one year ahead.
 
 ## Time zones
 

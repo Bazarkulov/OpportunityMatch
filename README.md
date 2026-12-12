@@ -1,6 +1,6 @@
 # StudentHub
 
-StudentHub is a management system for students with two modules behind one account:
+StudentHub is a management system for students with three modules behind one account:
 
 - **Opportunities** (formerly the whole app, OpportunityMatch): finds internships, scholarships and
   fellowships that fit the student. It collects listings from public job boards and a curated scholarship
@@ -8,14 +8,21 @@ StudentHub is a management system for students with two modules behind one accou
   score), and explains both.
 - **ExamSprint study planner**: the student enters subjects, exam dates and difficulty, and the app spreads
   study hours across the days before the exams, then tracks progress as sessions are ticked off.
+- **Calendar and to-do**: one calendar shows everything with a date: exams, study sessions, assignments
+  and other tasks, application deadlines and days off. The to-do list holds assignments, meetings,
+  errands, housework and personal tasks.
 
 **Main user tasks:**
 - create a profile → see ranked opportunities with eligibility explained → check what closes soon → save the ones to apply for;
 - add exams → set when you can study → generate a study plan ("Mon: Math 2h, Physics 1h") → tick off sessions
-  → follow progress on the calendar and in the statistics.
+  → follow progress on the calendar and in the statistics;
+- add tasks (an assignment for a course, a meeting at 14:00, groceries) → see them with exams and deadlines
+  on the calendar → tick them off;
+- track an application from "planning" to "applied", "interview", "offer" or "rejected".
 
-The website has three main tabs (Home, Opportunities, Exam planner) plus Profile. Each module has its own
-sub-tabs: Opportunities → Discover · Saved; Exam planner → Study plan · Exams · Calendar · Statistics · Availability.
+The website has four main tabs (Home, Calendar, Exam planner, Opportunities) plus Profile. Each module has its
+own sub-tabs: Calendar → Calendar · To-do; Exam planner → Study plan · Exams · Courses · Statistics · Availability;
+Opportunities → Discover · Saved · Applications.
 
 | Feature | What it does |
 |---|---|
@@ -24,15 +31,18 @@ sub-tabs: Opportunities → Discover · Saved; Exam planner → Study plan · Ex
 | Eligibility check | Each rule (degree, major, nationality, GPA, languages) passes, fails or is unknown → *eligible*, *uncertain* or *not eligible*, with reasons |
 | Relevance score | Weighted 0–100% score from skills, field, interests, type, location and remote preference, with an explanation per component |
 | Discover feed | Search, filters (skill, location, type, deadline, eligibility), sorting; ineligible listings are hidden but can be shown with their reasons |
-| Dashboard | Today's study sessions and next exam, profile completeness, eligibility counts, deadlines in the next 30 days, top matches |
+| Dashboard | What is coming up this week, today's study sessions and next exam, profile completeness, eligibility counts, deadlines in the next 30 days, top matches |
 | Saved list | Shortlist of opportunities |
+| **Application tracker** | Board with five stages (planning, applied, interview, offer, rejected); drag cards between stages; track a listing from Discover or Saved, or add any application by hand; notes and deadline countdown per card |
 | Collection | ~430 listings from 24 company job boards (Greenhouse, Lever) plus 20 curated scholarships/fellowships |
-| **Study planner: exams** | Add, edit and delete exams: subject, date, difficulty (1–5); list with countdown and hours studied |
+| **Study planner: courses** | The student's course list (name, optional code and instructor), with exam and open-task counts; picked when adding an exam or a task, and a new course can be created from the exam form |
+| **Study planner: exams** | Add, edit and delete exams: course, date, difficulty (1–5); list with countdown and hours studied |
 | **Study planner: generate plan** | Spreads `difficulty × 3` hours per exam over the days before it, nearest exam first, within the student's hours per weekday and skipping days off; reports hours that do not fit and when the plan is outdated |
 | **Study planner: mark done** | Tick off sessions; progress in % per plan and per exam; regenerating keeps done sessions and reschedules missed ones |
 | **Study planner: availability** | Study hours for each weekday (0–12) and days off with a reason |
-| **Study planner: calendar** | Month calendar of exams, sessions and days off; export to Google/Apple Calendar or Outlook (.ics) |
 | **Study planner: statistics** | Study streak, hours done, missed sessions, planned vs done hours per day, readiness % per exam |
+| **To-do** | Tasks with a category (assignment, meeting, errand, housework, personal, other), priority, optional date, start and end time, place, notes and course; views To do / Today / Overdue / Done, grouped by when they are due |
+| **Calendar** | Month, week (time grid) and agenda views of exams, study sessions, tasks, application deadlines, saved-listing deadlines and days off; filters per kind; day panel to tick items off and add a task; export to Google/Apple Calendar or Outlook (.ics) |
 
 > **Sample data:** the curated scholarships and fellowships in `data/curated_opportunities.json` use
 > fictional organizations and `example.org` links. They are marked "Sample listing" in the app. They exist
@@ -53,17 +63,18 @@ Next.js website (frontend/) ◄── REST API (backend/main.py + backend/router
 | Path | Responsibility |
 |---|---|
 | `backend/models.py` | Database tables (PostgreSQL: UUID keys, JSONB lists, CHECK constraints) |
-| `backend/routers/` | API endpoints, one file per area (auth, profile, opportunities, saved, dashboard, planner) |
+| `backend/routers/` | API endpoints, one file per area (auth, profile, opportunities, saved, applications, dashboard, courses, planner, tasks, calendar) |
 | `backend/planner.py` | ExamSprint hour-allocation algorithm and study streak (pure functions, see `docs/planner.md`) |
 | `backend/ical.py` | Calendar export (.ics) |
 | `backend/eligibility.py` | Step 1 of matching: rule-based eligibility |
 | `backend/matching.py` | Step 2 of matching: weighted relevance score |
 | `backend/recommendations.py` | Combines both for the feed and the dashboard |
 | `backend/collectors/`, `normalization.py`, `collection.py` | Download, structure and store listings |
-| `frontend/app/` | Pages: login, home (dashboard), feed, opportunity detail, saved, profile, and `planner/` (study plan, exams, calendar, statistics, availability) |
+| `frontend/app/` | Pages: login, home (dashboard), calendar, to-do, feed, opportunity detail, saved, applications, profile, and `planner/` (study plan, exams, courses, statistics, availability) |
+| `frontend/lib/calendar.ts`, `frontend/components/Icon.tsx` | Colors, icons and labels per kind of calendar item; date helpers |
 | `frontend/components/Nav.tsx` | Main tabs and each module's sub-tabs |
 | `docs/` | Data model, matching details, study planner algorithm, collectors, generated SQL schema |
-| `tests/` | 115 automated tests (run against PostgreSQL) |
+| `tests/` | 123 automated tests (run against PostgreSQL) |
 
 ## Setup
 
@@ -130,6 +141,7 @@ API documentation: http://localhost:8000/docs.
 | Print the SQL schema | `.venv\Scripts\python -m backend.init_db --sql` |
 | Backend tests | `.venv\Scripts\python -m pytest -q` |
 | End-to-end smoke test | `.venv\Scripts\python -m scripts.smoke_test` |
+| Create the demo account (`demo@example.com` / `StudentHub2026`, data in every module; recreated on each run) | `.venv\Scripts\python -m scripts.seed_demo` |
 | Frontend checks | `cd frontend; npm run typecheck; npm run lint; npm run build` |
 
 Tests use a separate `pytest` schema inside the same database, so they never touch the app's data.
@@ -156,8 +168,12 @@ To use another database for tests, set `TEST_DATABASE_URL`.
 | Recommendations | `GET /api/recommendations?include_ineligible=true`, `GET /api/recommendations/{id}` |
 | Dashboard | `GET /api/dashboard?days=30` |
 | Saved | `GET /api/saved`, `POST /api/saved/{id}`, `DELETE /api/saved/{id}` |
+| Applications | `GET/POST /api/applications`, `PATCH/DELETE /api/applications/{id}` |
+| Courses | `GET/POST /api/courses`, `PUT/DELETE /api/courses/{id}` |
 | Study planner | `GET/POST /api/planner/exams`, `PATCH/DELETE /api/planner/exams/{id}`, `GET/POST /api/planner/plan`, `PATCH /api/planner/tasks/{id}` |
 | Study planner extras | `GET/PUT /api/planner/availability`, `POST /api/planner/days-off`, `DELETE /api/planner/days-off/{id}`, `GET /api/planner/calendar.ics`, `GET /api/planner/stats` |
+| To-do | `GET /api/tasks?status=all\|open\|done`, `POST /api/tasks`, `PUT/DELETE /api/tasks/{id}`, `PATCH /api/tasks/{id}/done` |
+| Calendar | `GET /api/calendar?start=&end=` (at most 100 days), `GET /api/calendar/export.ics` |
 | Operations | `GET /health`, `POST /api/collection/refresh` |
 
 User data is always taken from the login token; a caller cannot request another user's data.
@@ -181,5 +197,7 @@ User data is always taken from the login token; a caller cannot request another 
 - Recommendations are scored in Python on every request (about 0.2 s for ~430 listings).
 - Applications are completed on the publisher's site.
 - Study planner: hours are planned in whole hours, and every exam needs `difficulty × 3` hours; the
-  student cannot set a custom number of hours per exam. Sessions have a day but no clock time, so the
-  calendar export uses all-day events. There are no reminders or notifications.
+  student cannot set a custom number of hours per exam. Study sessions have a day but no clock time, so
+  the calendar shows them as all-day items. Tasks can have a time.
+- There are no reminders or notifications, and tasks do not repeat (a weekly meeting is added once per week).
+- The calendar export is a file, not a live subscription: export again after changes.
