@@ -34,3 +34,23 @@ export const COUNTRIES = [
   "Turkey", "Turkmenistan", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay",
   "Uzbekistan", "Vanuatu", "Vatican City", "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe",
 ];
+
+// Suggestions on the profile page. Students can type anything else; these are the terms the matching
+// recognizes best (backend/normalization.py SKILLS and FIELDS, backend/matching.py SYNONYMS).
+export const SKILL_SUGGESTIONS = [
+  "Python", "SQL", "JavaScript", "TypeScript", "React", "Java", "C++", "Machine Learning", "Computer Vision",
+  "Data Analysis", "Cloud Computing", "Git", "Figma", "ROS2", "Research", "Writing",
+];
+
+export const INTEREST_SUGGESTIONS = [
+  "Artificial Intelligence", "Data Science", "Software Engineering", "Robotics", "Finance", "Design",
+  "Climate", "Public Policy", "Healthcare", "Education", "Entrepreneurship", "Research",
+];
+
+export const LOCATION_SUGGESTIONS = ["Remote", "Seoul", "Singapore", "Tokyo", "Berlin", "London", "New York", "San Francisco"];
+
+export const LANGUAGE_SUGGESTIONS = [
+  "English", "Korean", "Russian", "Chinese", "Japanese", "German", "French", "Spanish", "Kazakh", "Uzbek", "Kyrgyz",
+];
+
+export const ACADEMIC_YEARS = ["First year", "Second year", "Third year", "Fourth year", "Final year", "Graduate"];

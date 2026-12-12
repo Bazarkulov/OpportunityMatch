@@ -61,6 +61,7 @@ export default function Login() {
 
       <form className="authCard" onSubmit={submit}>
         <h2>{register ? "Create your account" : "Welcome back"}</h2>
+        <p className="authSub">{register ? "Free, and it takes a minute." : "Log in to see your calendar, plan and matches."}</p>
 
         <label>
           Email
@@ -75,9 +76,17 @@ export default function Login() {
             minLength={8}
             required
             autoComplete={register ? "new-password" : "current-password"}
-            placeholder="Enter your password"
+            placeholder={register ? "At least 8 characters" : "Enter your password"}
           />
         </label>
+
+        {register && (
+          <ol className="nextSteps" aria-label="What happens next">
+            <li><b>1</b>Create your account</li>
+            <li><b>2</b>Tell us your studies, skills and goals (about two minutes, can be skipped)</li>
+            <li><b>3</b>Get ranked opportunities, a study plan and your calendar</li>
+          </ol>
+        )}
 
         {error && <p className="error">{error}</p>}
 

@@ -1,11 +1,44 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Icon from "@/components/Icon";
 import Nav from "@/components/Nav";
 import OpportunityCard from "@/components/OpportunityCard";
 import { api, ApiError, errorMessage, Recommendation, requireAuth } from "@/lib/api";
+import { daysUntil } from "@/lib/format";
+
 type SortOrder = "relevance" | "newest" | "deadline";
+type Status = "" | "eligible" | "uncertain" | "saved" | "ineligible";
+type Deadline = "" | "7" | "30" | "none";
+
 const PAGE_SIZE = 30;
+const STATUS_TABS: { value: Status; label: string }[] = [
+  { value: "", label: "All" },
+  { value: "eligible", label: "Eligible" },
+  { value: "uncertain", label: "Uncertain" },
+  { value: "saved", label: "Saved" },
+  { value: "ineligible", label: "Not eligible" },
+];
+const DEADLINES: { value: Deadline; label: string }[] = [
+  { value: "", label: "Any time" },
+  { value: "7", label: "Within 7 days" },
+  { value: "30", label: "Within 30 days" },
+  { value: "none", label: "No deadline published" },
+];
+const SORTS: { value: SortOrder; label: string }[] = [
+  { value: "relevance", label: "Best match" },
+  { value: "deadline", label: "Closing soon" },
+  { value: "newest", label: "Newest" },
+];
+
+const lower = (value: string) => value.trim().toLocaleLowerCase();
+
+/** The most common values, for suggestions. */
+function topValues(values: string[], limit: number) {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([v]) => v);
+}
 
 export default function Feed() {
   const router = useRouter();
@@ -17,9 +50,10 @@ export default function Feed() {
   const [skill, setSkill] = useState("");
   const [location, setLocation] = useState("");
   const [type, setType] = useState("");
-  const [deadlineWindow, setDeadlineWindow] = useState("");
-  const [status, setStatus] = useState("");
+  const [deadline, setDeadline] = useState<Deadline>("");
+  const [status, setStatus] = useState<Status>("");
   const [sort, setSort] = useState<SortOrder>("relevance");
+  const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
     requireAuth(router);
@@ -33,60 +67,78 @@ export default function Feed() {
       .finally(() => setLoading(false));
   }, [router]);
 
-  const ineligibleCount = useMemo(() => items.filter(({ eligibility }) => eligibility.status === "ineligible").length, [items]);
+  const statusCounts = useMemo(() => {
+    const count = (test: (r: Recommendation) => boolean) => items.filter(test).length;
+    return {
+      "": count((r) => r.eligibility.status !== "ineligible"),
+      eligible: count((r) => r.eligibility.status === "eligible"),
+      uncertain: count((r) => r.eligibility.status === "uncertain"),
+      saved: count((r) => r.opportunity.saved),
+      ineligible: count((r) => r.eligibility.status === "ineligible"),
+    } satisfies Record<Status, number>;
+  }, [items]);
 
-  const types = useMemo(
-    () => Array.from(new Set(items.map(({ opportunity }) => opportunity.opportunity_type).filter((value): value is string => Boolean(value)))).sort(),
-    [items],
-  );
+  // Listings in the chosen status tab; the other filters narrow this down.
+  const pool = useMemo(() => items.filter(({ opportunity, eligibility }) => {
+    if (status === "saved") return opportunity.saved;
+    if (status === "") return eligibility.status !== "ineligible";
+    return eligibility.status === status;
+  }), [items, status]);
 
-  const filteredItems = useMemo(() => {
-    const now = new Date();
-    const normalizedSearch = search.trim().toLocaleLowerCase();
-    const normalizedSkill = skill.trim().toLocaleLowerCase();
-    const normalizedLocation = location.trim().toLocaleLowerCase();
-    // Ineligible listings appear only under the "Not eligible" status (or "Saved", if the user saved one).
-    const pool = status === "ineligible" || status === "saved"
-      ? items
-      : items.filter(({ eligibility }) => eligibility.status !== "ineligible");
-    return pool
-      .filter(({ opportunity: item, eligibility }) => {
-        const searchable = `${item.title} ${item.organization}`.toLocaleLowerCase();
-        const itemSkills = [...(item.required_skills ?? []), ...(item.preferred_skills ?? []), ...(item.keywords ?? [])]
-          .map((value) => value.toLocaleLowerCase());
-        const deadlineDays = item.deadline
-          ? (new Date(`${item.deadline}T00:00:00`).getTime() - new Date(now.toDateString()).getTime()) / 86_400_000
-          : null;
-        return (
-          (!normalizedSearch || searchable.includes(normalizedSearch)) &&
-          (!normalizedSkill || itemSkills.some((value) => value.includes(normalizedSkill))) &&
-          (!normalizedLocation || (item.location ?? "").toLocaleLowerCase().includes(normalizedLocation)) &&
-          (!type || item.opportunity_type === type) &&
-          (!deadlineWindow ||
-            (deadlineWindow === "none" ? deadlineDays === null : deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= Number(deadlineWindow))) &&
-          (!status ||
-            (status === "saved" ? item.saved : eligibility.status === status))
-        );
-      })
-      .sort((a, b) => {
-        if (sort === "newest") {
-          const dateA = new Date(a.opportunity.published_at ?? a.opportunity.discovered_at).getTime();
-          const dateB = new Date(b.opportunity.published_at ?? b.opportunity.discovered_at).getTime();
-          return dateB - dateA;
-        }
-        if (sort === "deadline") {
-          const deadlineA = a.opportunity.deadline ? new Date(`${a.opportunity.deadline}T00:00:00`).getTime() : Number.MAX_SAFE_INTEGER;
-          const deadlineB = b.opportunity.deadline ? new Date(`${b.opportunity.deadline}T00:00:00`).getTime() : Number.MAX_SAFE_INTEGER;
-          return deadlineA - deadlineB;
-        }
-        return b.match.overall_score - a.match.overall_score;
-      });
-  }, [items, search, skill, location, type, deadlineWindow, status, sort]);
+  const skillOptions = useMemo(() => topValues(items.flatMap(({ opportunity: o }) => [...(o.required_skills ?? []), ...(o.preferred_skills ?? [])]), 40), [items]);
+  const locationOptions = useMemo(() => topValues(items.map(({ opportunity: o }) => o.location ?? "").filter(Boolean), 40), [items]);
+
+  const matches = useMemo(() => {
+    const s = lower(search), k = lower(skill), l = lower(location);
+    return (r: Recommendation, ignoreType = false) => {
+      const o = r.opportunity;
+      const skills = [...(o.required_skills ?? []), ...(o.preferred_skills ?? []), ...(o.keywords ?? [])].map(lower);
+      const days = o.deadline ? daysUntil(o.deadline) : null;
+      const where = lower(o.location ?? "");
+      return (!s || lower(`${o.title} ${o.organization}`).includes(s))
+        && (!k || skills.some((v) => v.includes(k)))
+        && (!l || where.includes(l) || (l === "remote" && o.remote === true))
+        && (ignoreType || !type || o.opportunity_type === type)
+        && (!deadline || (deadline === "none" ? days === null : days !== null && days >= 0 && days <= Number(deadline)));
+    };
+  }, [search, skill, location, type, deadline]);
+
+  // Type chips count what each type would show with the other filters applied.
+  const typeCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of pool) {
+      const t = r.opportunity.opportunity_type;
+      if (t && matches(r, true)) counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [pool, matches]);
+
+  const filteredItems = useMemo(() => pool.filter((r) => matches(r)).sort((a, b) => {
+    if (sort === "newest") {
+      return new Date(b.opportunity.published_at ?? b.opportunity.discovered_at).getTime()
+        - new Date(a.opportunity.published_at ?? a.opportunity.discovered_at).getTime();
+    }
+    if (sort === "deadline") {
+      const da = a.opportunity.deadline ? daysUntil(a.opportunity.deadline) : Number.MAX_SAFE_INTEGER;
+      const db = b.opportunity.deadline ? daysUntil(b.opportunity.deadline) : Number.MAX_SAFE_INTEGER;
+      return da - db;
+    }
+    return b.match.overall_score - a.match.overall_score;
+  }), [pool, matches, sort]);
 
   // Paging restarts at the first page whenever the filters or the sort order change.
-  const filterKey = [search, skill, location, type, deadlineWindow, status, sort].join("|");
+  const filterKey = [search, skill, location, type, deadline, status, sort].join("|");
   const [paging, setPaging] = useState({ key: filterKey, visible: PAGE_SIZE });
   const visible = paging.key === filterKey ? paging.visible : PAGE_SIZE;
+
+  const activeFilters = [
+    search && { label: `“${search}”`, clear: () => setSearch("") },
+    type && { label: type, clear: () => setType("") },
+    skill && { label: `Skill: ${skill}`, clear: () => setSkill("") },
+    location && { label: `Location: ${location}`, clear: () => setLocation("") },
+    deadline && { label: DEADLINES.find((d) => d.value === deadline)!.label, clear: () => setDeadline("") },
+  ].filter(Boolean) as { label: string; clear: () => void }[];
+  const panelCount = [skill, location, deadline].filter(Boolean).length;
 
   function updateSaved(id: string, saved: boolean) {
     setItems((current) => current.map((item) =>
@@ -95,13 +147,7 @@ export default function Feed() {
   }
 
   function clearFilters() {
-    setSearch("");
-    setSkill("");
-    setLocation("");
-    setType("");
-    setDeadlineWindow("");
-    setStatus("");
-    setSort("relevance");
+    setSearch(""); setSkill(""); setLocation(""); setType(""); setDeadline(""); setStatus(""); setSort("relevance");
   }
 
   return (
@@ -115,57 +161,89 @@ export default function Feed() {
         </div>
 
         {!loading && !error && items.length > 0 && (
-          <section className="feedFilters" aria-label="Filter and sort opportunities">
-            <div className="filterGrid">
-              <label>Search
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Title or organization" />
-              </label>
-              <label>Skill
-                <input value={skill} onChange={(event) => setSkill(event.target.value)} placeholder="e.g. Python" />
-              </label>
-              <label>Location
-                <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="e.g. Remote, Boston" />
-              </label>
-              <label>Opportunity type
-                <select value={type} onChange={(event) => setType(event.target.value)}>
-                  <option value="">All types</option>
-                  {types.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-              </label>
-              <label>Deadline
-                <select value={deadlineWindow} onChange={(event) => setDeadlineWindow(event.target.value)}>
-                  <option value="">Any deadline</option>
-                  <option value="7">Within 7 days</option>
-                  <option value="30">Within 30 days</option>
-                  <option value="none">No published deadline</option>
-                </select>
-              </label>
-              <label>Status
-                <select value={status} onChange={(event) => setStatus(event.target.value)}>
-                  <option value="">All statuses</option>
-                  <option value="saved">Saved</option>
-                  <option value="eligible">Eligible</option>
-                  <option value="uncertain">Eligibility uncertain</option>
-                  <option value="ineligible">Not eligible ({ineligibleCount})</option>
-                </select>
-              </label>
-              <label>Sort by
-                <select value={sort} onChange={(event) => setSort(event.target.value as SortOrder)}>
-                  <option value="relevance">Relevance</option>
-                  <option value="newest">Newest</option>
-                  <option value="deadline">Deadline</option>
-                </select>
-              </label>
-            </div>
-            <div className="filterSummary">
-              <span>{filteredItems.length} of {status === "ineligible" ? ineligibleCount : items.length - ineligibleCount} opportunities</span>
-              <button className="linkButton" type="button" onClick={clearFilters}>Clear filters</button>
-            </div>
-            {ineligibleCount > 0 && status !== "ineligible" && (
-              <div className="filterSummary">
-                <span>{ineligibleCount} more {ineligibleCount === 1 ? "listing is" : "listings are"} hidden because a published requirement does not match your profile.</span>
-                <button className="linkButton" type="button" onClick={() => setStatus("ineligible")}>Show them and why</button>
+          <section className="discover" aria-label="Filter and sort opportunities">
+            <div className="searchRow">
+              <div className="searchBox">
+                <Icon name="search" size={18} />
+                <input type="search" aria-label="Search by title or organization" value={search} placeholder="Search by title or organization"
+                  onChange={(e) => setSearch(e.target.value)} />
               </div>
+              <button type="button" className={`filterToggle${panelOpen || panelCount ? " on" : ""}`} aria-expanded={panelOpen}
+                aria-controls="filter-panel" onClick={() => setPanelOpen(!panelOpen)}>
+                <Icon name="filter" size={18} /> Filters {panelCount > 0 && <b>{panelCount}</b>}
+              </button>
+              <label className="sortSelect">
+                <span>Sort</span>
+                <select value={sort} onChange={(e) => setSort(e.target.value as SortOrder)}>
+                  {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div className="statusTabs" role="group" aria-label="Eligibility">
+              {STATUS_TABS.map((t) => (
+                <button key={t.value} type="button" className={`statusTab ${t.value || "all"}${status === t.value ? " active" : ""}`}
+                  aria-pressed={status === t.value} onClick={() => setStatus(t.value)}>
+                  {t.value && <i aria-hidden="true" />}{t.label} <b>{statusCounts[t.value]}</b>
+                </button>
+              ))}
+            </div>
+
+            {typeCounts.length > 0 && (
+              <div className="typeChips" role="group" aria-label="Opportunity type">
+                <button type="button" className={`choice${!type ? " on" : ""}`} aria-pressed={!type} onClick={() => setType("")}>All types</button>
+                {typeCounts.map(([t, n]) => (
+                  <button key={t} type="button" className={`choice${type === t ? " on" : ""}`} aria-pressed={type === t}
+                    onClick={() => setType(type === t ? "" : t)}>{t} <span className="chipCount">{n}</span></button>
+                ))}
+              </div>
+            )}
+
+            {panelOpen && (
+              <div className="filterPanel" id="filter-panel">
+                <label>Skill
+                  <input list="skill-options" value={skill} placeholder="e.g. Python" onChange={(e) => setSkill(e.target.value)} />
+                  <datalist id="skill-options">{skillOptions.map((x) => <option key={x} value={x} />)}</datalist>
+                </label>
+                <div className="field">
+                  <span className="fieldLabel">Location</span>
+                  <div className="locationInput">
+                    <input list="location-options" aria-label="Location" value={location} placeholder="City or country" onChange={(e) => setLocation(e.target.value)} />
+                    <button type="button" className={`choice${lower(location) === "remote" ? " on" : ""}`}
+                      onClick={() => setLocation(lower(location) === "remote" ? "" : "Remote")}><Icon name="globe" size={14} /> Remote</button>
+                  </div>
+                  <datalist id="location-options">{locationOptions.map((x) => <option key={x} value={x} />)}</datalist>
+                </div>
+                <div className="field wide">
+                  <span className="fieldLabel">Deadline</span>
+                  <div className="choices" role="group" aria-label="Deadline">
+                    {DEADLINES.map((d) => (
+                      <button key={d.value} type="button" className={`choice${deadline === d.value ? " on" : ""}`} aria-pressed={deadline === d.value}
+                        onClick={() => setDeadline(d.value)}>{d.label}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="resultLine">
+              <span><b>{filteredItems.length}</b> {filteredItems.length === 1 ? "opportunity" : "opportunities"}</span>
+              {activeFilters.map((f) => (
+                <button key={f.label} type="button" className="activePill" onClick={f.clear} aria-label={`Remove filter ${f.label}`}>
+                  {f.label} <Icon name="close" size={12} />
+                </button>
+              ))}
+              {(activeFilters.length > 0 || status || sort !== "relevance") && (
+                <button className="linkButton" type="button" onClick={clearFilters}>Clear all</button>
+              )}
+            </div>
+
+            {statusCounts.ineligible > 0 && status === "" && (
+              <p className="hiddenNote">
+                {statusCounts.ineligible} more {statusCounts.ineligible === 1 ? "listing is" : "listings are"} hidden because a published
+                requirement does not match your profile.{" "}
+                <button className="linkButton" type="button" onClick={() => setStatus("ineligible")}>Show them and why</button>
+              </p>
             )}
           </section>
         )}
