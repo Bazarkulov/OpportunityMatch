@@ -1,10 +1,36 @@
 """Three-state deterministic eligibility, independent of relevance scoring."""
 from __future__ import annotations
+import re
 from typing import Any
+from backend.normalization import FIELDS, RELATED_FIELDS
 
 PROFICIENCY_LEVELS = {"none required": 0, "basic": 1, "conversational": 2, "professional fluency": 3, "native": 4}
+# Profiles are typed by hand, so "Bachelor", "bachelors", "BS" and "B.Sc." must all mean the same degree.
+DEGREE_CODES = {"bs": "Bachelor's", "bsc": "Bachelor's", "ba": "Bachelor's", "beng": "Bachelor's", "ms": "Master's", "msc": "Master's", "ma": "Master's", "meng": "Master's", "mba": "Master's", "phd": "Doctoral", "dphil": "Doctoral"}
+MAJOR_ALIASES = {"cs": "Computer Science", "comp sci": "Computer Science", "computer sciences": "Computer Science", "computer science and engineering": "Computer Science", "software engineering": "Computer Science", "ds": "Data Science", "data analytics": "Data Science", "math": "Mathematics", "maths": "Mathematics", "applied mathematics": "Mathematics", "econ": "Economics", "economy": "Economics"}
 def _get(value: Any, name: str): return value.get(name) if isinstance(value, dict) else getattr(value, name, None)
 def _norm(value: str) -> str: return value.strip().casefold()
+
+def canonical_degree(value: str | None) -> str | None:
+    """Map a free-text degree to Bachelor's / Master's / Doctoral, or None when unrecognized."""
+    letters = re.sub(r"[^a-z]", "", (value or "").casefold())
+    if not letters: return None
+    if "bachelor" in letters or "undergrad" in letters: return "Bachelor's"
+    if "master" in letters: return "Master's"
+    if "doctor" in letters or "phd" in letters: return "Doctoral"
+    return DEGREE_CODES.get(letters.removesuffix("degree"))
+
+def canonical_major(value: str | None) -> str | None:
+    """Map a free-text major to one of the published FIELDS, or None when unrecognized."""
+    normalized = re.sub(r"\s+", " ", (value or "").strip().casefold())
+    if normalized in MAJOR_ALIASES: return MAJOR_ALIASES[normalized]
+    return next((field for field in FIELDS if field.casefold() == normalized), None)
+
+def _major_matches(major: str, required: set[str]) -> bool:
+    canonical = canonical_major(major)
+    if canonical and canonical.casefold() in required: return True
+    # "Mechanical Engineering" satisfies a broad "Engineering" requirement.
+    return "engineering" in required and "engineering" in major.casefold()
 
 def evaluate_eligibility(student: Any, opportunity: Any) -> dict[str, Any]:
     passed: list[str] = []; failed: list[str] = []; unknown: list[str] = []
@@ -14,12 +40,20 @@ def evaluate_eligibility(student: Any, opportunity: Any) -> dict[str, Any]:
     if degrees is None: record(None, "", "", "Degree requirements were not published.")
     elif not degrees or any(_norm(x) == "any" for x in degrees): record(True, "No degree restriction was published.", "", "")
     elif not degree: record(None, "", "", "Student degree level is missing.")
-    else: record(_norm(degree) in {_norm(x) for x in degrees}, f"Degree level {degree} is accepted.", f"Degree level {degree} is not among {degrees}.", "")
+    elif canonical_degree(degree) is None: record(None, "", "", f"Degree level '{degree}' could not be compared with {degrees}.")
+    else:
+        accepted = {canonical_degree(x) or _norm(x) for x in degrees}
+        record(canonical_degree(degree) in accepted, f"Degree level {degree} is accepted.", f"Degree level {degree} is not among {degrees}.", "")
     major, majors = _get(student, "major"), _get(opportunity, "major_requirements")
     if majors is None: record(None, "", "", "Major or field requirements were not published.")
     elif not majors or any(_norm(x) == "any" for x in majors): record(True, "No major restriction was published.", "", "")
     elif not major: record(None, "", "", "Student major is missing.")
-    else: record(_norm(major) in {_norm(x) for x in majors}, f"Major {major} is accepted.", f"Major {major} is not among {majors}.", "")
+    else:
+        named = [x for x in majors if x != RELATED_FIELDS]
+        if _major_matches(major, {_norm(x) for x in named}): record(True, f"Major {major} is accepted.", "", "")
+        elif RELATED_FIELDS in majors: record(None, "", "", f"Major {major} is not listed in {named}, but the listing also accepts related fields.")
+        elif canonical_major(major) is None: record(None, "", "", f"Major '{major}' could not be compared with {named}.")
+        else: record(False, "", f"Major {major} is not among {named}.", "")
     nationality, nationalities = _get(student, "nationality"), _get(opportunity, "nationality_restrictions")
     if nationalities is None: record(None, "", "", "Nationality eligibility was not published.")
     elif not nationalities or any(_norm(x) == "any" for x in nationalities): record(True, "No nationality restriction was published.", "", "")

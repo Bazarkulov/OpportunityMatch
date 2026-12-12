@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Nav from "@/components/Nav";
 import OpportunityCard from "@/components/OpportunityCard";
-import { api, Recommendation, requireAuth } from "@/lib/api";
+import { api, ApiError, errorMessage, Recommendation, requireAuth } from "@/lib/api";
 type SortOrder = "relevance" | "newest" | "deadline";
 
 export default function Feed() {
   const router = useRouter();
   const [items, setItems] = useState<Recommendation[]>([]);
   const [error, setError] = useState("");
+  const [needsProfile, setNeedsProfile] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [skill, setSkill] = useState("");
@@ -21,11 +22,17 @@ export default function Feed() {
 
   useEffect(() => {
     requireAuth(router);
-    api<Recommendation[]>("/api/recommendations")
+    // Ineligible listings are loaded too, so the user can see why they are not shown by default.
+    api<Recommendation[]>("/api/recommendations?include_ineligible=true&limit=200")
       .then(setItems)
-      .catch((err: Error) => setError(err.message))
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 409) setNeedsProfile(true);
+        else setError(errorMessage(err, "Could not load recommendations."));
+      })
       .finally(() => setLoading(false));
   }, [router]);
+
+  const ineligibleCount = useMemo(() => items.filter(({ eligibility }) => eligibility.status === "ineligible").length, [items]);
 
   const types = useMemo(
     () => Array.from(new Set(items.map(({ opportunity }) => opportunity.opportunity_type).filter((value): value is string => Boolean(value)))).sort(),
@@ -37,7 +44,11 @@ export default function Feed() {
     const normalizedSearch = search.trim().toLocaleLowerCase();
     const normalizedSkill = skill.trim().toLocaleLowerCase();
     const normalizedLocation = location.trim().toLocaleLowerCase();
-    return items
+    // Ineligible listings appear only under the "Not eligible" status (or "Saved", if the user saved one).
+    const pool = status === "ineligible" || status === "saved"
+      ? items
+      : items.filter(({ eligibility }) => eligibility.status !== "ineligible");
+    return pool
       .filter(({ opportunity: item, eligibility }) => {
         const searchable = `${item.title} ${item.organization}`.toLocaleLowerCase();
         const itemSkills = [...(item.required_skills ?? []), ...(item.preferred_skills ?? []), ...(item.keywords ?? [])]
@@ -53,7 +64,7 @@ export default function Feed() {
           (!deadlineWindow ||
             (deadlineWindow === "none" ? deadlineDays === null : deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= Number(deadlineWindow))) &&
           (!status ||
-            (status === "saved" ? item.saved : status === "eligible" ? eligibility.status === "eligible" : eligibility.status === "uncertain"))
+            (status === "saved" ? item.saved : eligibility.status === status))
         );
       })
       .sort((a, b) => {
@@ -129,6 +140,7 @@ export default function Feed() {
                   <option value="saved">Saved</option>
                   <option value="eligible">Eligible</option>
                   <option value="uncertain">Eligibility uncertain</option>
+                  <option value="ineligible">Not eligible ({ineligibleCount})</option>
                 </select>
               </label>
               <label>Sort by
@@ -140,15 +152,22 @@ export default function Feed() {
               </label>
             </div>
             <div className="filterSummary">
-              <span>{filteredItems.length} of {items.length} opportunities</span>
+              <span>{filteredItems.length} of {status === "ineligible" ? ineligibleCount : items.length - ineligibleCount} opportunities</span>
               <button className="linkButton" type="button" onClick={clearFilters}>Clear filters</button>
             </div>
+            {ineligibleCount > 0 && status !== "ineligible" && (
+              <div className="filterSummary">
+                <span>{ineligibleCount} more {ineligibleCount === 1 ? "listing is" : "listings are"} hidden because a published requirement does not match your profile.</span>
+                <button className="linkButton" type="button" onClick={() => setStatus("ineligible")}>Show them and why</button>
+              </div>
+            )}
           </section>
         )}
 
         {loading && <p>Building your feed…</p>}
-        {error && <div className="empty"><h2>Complete your matching profile</h2><p>{error}</p><button onClick={() => router.push("/profile")}>Set up profile</button></div>}
-        {!loading && !error && items.length === 0 && <div className="empty"><h2>No current matches yet</h2><p>Refresh the opportunity collection, or broaden your profile preferences.</p></div>}
+        {needsProfile && <div className="empty"><h2>Complete your matching profile</h2><p>Recommendations are ranked against your profile, so create one first.</p><button onClick={() => router.push("/profile")}>Set up profile</button></div>}
+        {error && <div className="empty"><h2>Could not load recommendations</h2><p>{error}</p><button onClick={() => window.location.reload()}>Try again</button></div>}
+        {!loading && !error && !needsProfile && items.length === 0 && <div className="empty"><h2>No current matches yet</h2><p>Refresh the opportunity collection, or broaden your profile preferences.</p></div>}
         {!loading && !error && items.length > 0 && filteredItems.length === 0 && <div className="empty filterEmpty"><h2>No opportunities match these filters</h2><p>Try removing a filter to see more recommendations.</p><button className="secondary" onClick={clearFilters}>Clear filters</button></div>}
         <section className="cards">
           {filteredItems.map((item) => <OpportunityCard key={item.opportunity.id} item={item} onSavedChange={(saved) => updateSaved(item.opportunity.id, saved)} />)}

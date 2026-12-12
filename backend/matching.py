@@ -33,7 +33,7 @@ def score_relevance(student: Any, opportunity: Any, similarity: SimilarityProvid
     skills, required, preferred = _values(student, "skills"), _values(opportunity, "required_skills"), _values(opportunity, "preferred_skills")
     target_skills = required + preferred; student_set = {_norm(x) for x in skills}; exact = [x for x in target_skills if _norm(x) in student_set]
     exact_ratio = len({_norm(x) for x in exact}) / len({_norm(x) for x in target_skills}) if target_skills else 0.0
-    fields = _values(opportunity, "fields") or _values(opportunity, "major_requirements"); major = _get(student, "major") or ""
+    fields = _values(opportunity, "fields") or [x for x in _values(opportunity, "major_requirements") if x != "Related fields"]; major = _get(student, "major") or ""
     major_similarity = similarity.similarity([major], fields); interests = _values(student, "interests"); topics = fields + _values(opportunity, "keywords")
     interest_similarity, semantic_skills = similarity.similarity(interests, topics), similarity.similarity(skills, target_skills)
     preferred_types = {_norm(x) for x in _values(student, "preferred_opportunity_types")}; opportunity_type = _get(opportunity, "opportunity_type")

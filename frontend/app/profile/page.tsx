@@ -5,6 +5,9 @@ import Nav from "@/components/Nav";
 import {api,Profile,requireAuth} from "@/lib/api";
 
 const empty:Profile={degree_level:null,university:null,major:null,academic_year:null,nationality:null,gpa:null,gpa_scale:4,languages:{},skills:[],interests:[],preferred_opportunity_types:[],preferred_locations:[],remote_preference:null,extra_data:{}};
+// Same values the backend recognizes (backend/eligibility.py, backend/normalization.py FIELDS).
+const DEGREES=["Bachelor's","Master's","Doctoral"];
+const MAJORS=["Computer Science","Data Science","Engineering","Robotics","Economics","Finance","Design","Public Policy","Environmental Science","Biology","Chemistry","Physics","Mathematics"];
 const csv=(value:string)=>value.split(",").map(x=>x.trim()).filter(Boolean);
 const languageText=(value:Record<string,string>)=>Object.entries(value).map(([name,level])=>`${name}: ${level}`).join(", ");
 
@@ -20,9 +23,14 @@ export default function ProfilePage(){
   return <><Nav/><main className="page narrow"><div className="pageTitle"><span className="eyebrow">Your matching profile</span><h1>Tell us what fits.</h1><p>Unknown requirements stay uncertain—they never silently count against you.</p></div>
     <form key={profile.id||"new"} className="profileForm" onSubmit={submit}>
       <div className="grid">
-        <label>Degree level<input name="degree_level" defaultValue={profile.degree_level||""} placeholder="Bachelor's"/></label>
+        <label>Degree level<select name="degree_level" defaultValue={profile.degree_level||""}>
+          <option value="">Not specified</option>
+          {DEGREES.map(x=><option key={x} value={x}>{x}</option>)}
+          {profile.degree_level&&!DEGREES.includes(profile.degree_level)&&<option value={profile.degree_level}>{profile.degree_level}</option>}
+        </select></label>
         <label>University<input name="university" defaultValue={profile.university||""}/></label>
-        <label>Major<input name="major" defaultValue={profile.major||""} placeholder="Computer Science"/></label>
+        <label>Major<input name="major" list="major-options" defaultValue={profile.major||""} placeholder="Computer Science"/>
+          <datalist id="major-options">{MAJORS.map(x=><option key={x} value={x}/>)}</datalist></label>
         <label>Academic year<input name="academic_year" defaultValue={profile.academic_year||""} placeholder="Third year"/></label>
         <label>Nationality<input name="nationality" defaultValue={profile.nationality||""}/></label>
         <label>GPA<input name="gpa" type="number" step="0.01" min="0" defaultValue={profile.gpa??""}/></label>

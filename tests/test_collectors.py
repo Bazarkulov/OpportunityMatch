@@ -6,3 +6,10 @@ def test_greenhouse_parser_filters_non_student_jobs():
 def test_lever_parser_maps_public_posting():
     collector=LeverCollector("public-lab"); collector.get_json=lambda _: [{"id":"abc","text":"Software Intern","hostedUrl":"https://jobs.lever.co/public-lab/abc","categories":{"location":"Remote"},"descriptionPlain":"Student internship","description":"<p>Python</p>","lists":[]}]
     records=collector.collect(); assert len(records)==1; assert records[0].location=="Remote"
+
+
+def test_greenhouse_parser_skips_experienced_role_that_mentions_internships():
+    jobs = [{"id": 3, "title": "Account Executive", "absolute_url": "https://example.com/3", "location": {"name": "Remote"},
+             "content": "Experience from an internship, bootcamp or prior sales role."}]
+    collector = GreenhouseCollector("test"); collector.get_json = lambda url: {"name": "Company"} if "jobs?" not in url else {"jobs": jobs}
+    assert collector.collect() == []

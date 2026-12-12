@@ -26,14 +26,31 @@ DEGREES = {
 }
 FIELDS = ["Computer Science", "Data Science", "Engineering", "Robotics", "Economics", "Finance", "Design", "Public Policy", "Environmental Science", "Biology", "Chemistry", "Physics", "Mathematics"]
 SKILLS = ["Python", "JavaScript", "TypeScript", "React", "SQL", "C++", "Java", "Machine Learning", "Computer Vision", "ROS2", "Data Analysis", "Research", "Writing", "Figma", "Cloud Computing", "Git"]
-STUDENT_TERMS = re.compile(r"\b(intern(ship)?|student|undergraduate|graduate|new grad(uate)?|fellow(ship)?|scholar(ship)?|research assistant|co-?op|trainee)\b", re.I)
+RELATED_FIELDS = "Related fields"
+# A student term in the title is a strong signal on its own.
+STUDENT_TITLE_TERMS = re.compile(r"\b(intern(ship)?s?|students?|undergrad(uate)?|graduate|new grad(uate)?|fellow(ship)?|scholar(ship)?|research assistant|co-?op|trainee|apprentice(ship)?|ph\.?d)\b", re.I)
+# The description only counts when it says the role itself is for students. Single words such as
+# "internship", "student", "fellow" or "graduate" also appear in experienced-hire postings
+# ("industry internship experience", "fellow analysts", "test pilot school graduate").
+STUDENT_DESCRIPTION_PHRASES = re.compile(
+    r"\b(this (?:internship|fellowship|co-?op|apprenticeship)|our (?:internship|fellowship|co-?op) program"
+    r"|(?:currently|actively) (?:enrolled|pursuing)|pursuing an? (?:bachelor|master|ph\.?d|undergraduate|graduate|degree)"
+    r"|recent graduates?|new grad(?:uate)?s?|graduating (?:in|between|by)|expected graduation"
+    r"|open to (?:current |undergraduate |graduate )?students)\b", re.I)
+RELATED_FIELD_TERMS = re.compile(r"\b(or (?:(?:a|an|any|other|another|closely) )*(?:related|similar|equivalent)|related (?:\w+ )?(?:fields?|disciplines?|areas?|majors?|degrees?))\b", re.I)
 
 def clean_html(value: str) -> str:
     soup = BeautifulSoup(html.unescape(value or ""), "html.parser")
     return "\n".join(line.strip() for line in soup.get_text("\n").splitlines() if line.strip())
 
 def is_student_opportunity(title: str, text: str) -> bool:
-    return bool(STUDENT_TERMS.search(f"{title}\n{text}"))
+    return bool(STUDENT_TITLE_TERMS.search(title or "") or STUDENT_DESCRIPTION_PHRASES.search(text or ""))
+
+def _without_organization(values: list[str] | None, organization: str) -> list[str] | None:
+    """Drop a 'skill' that is only the employer's own name (Figma's postings mention Figma)."""
+    if not values: return None
+    kept = [value for value in values if value.casefold() != organization.strip().casefold()]
+    return kept or None
 
 def _mentions(text: str, candidates: list[str]) -> list[str]:
     lower = text.casefold()
@@ -48,6 +65,7 @@ def _major_requirements(text: str) -> list[str] | None:
     requirement_lines = [line for line in text.splitlines() if re.search(r"\b(pursuing|degree in|major(?:ing)? in|students? in|enrolled in)\b", line, re.I)]
     found: list[str] = []
     for line in requirement_lines: found.extend(_mentions(line, FIELDS))
+    if found and any(RELATED_FIELD_TERMS.search(line) for line in requirement_lines): found.append(RELATED_FIELDS)
     return list(dict.fromkeys(found)) or None
 
 def _required_skills(text: str) -> list[str] | None:
@@ -84,7 +102,7 @@ def normalize(raw: RawOpportunity) -> dict[str, Any]:
     location = raw.location.strip() if raw.location else None
     remote = True if re.search(r"\bremote\b", location or "", re.I) else (False if location else None)
     fields = _mentions(combined, FIELDS) or None
-    skills = _mentions(combined, SKILLS) or None
+    skills = _without_organization(_mentions(combined, SKILLS), raw.organization)
     funding = "Paid" if re.search(r"\b(paid|salary|compensation|stipend)\b", combined, re.I) else None
     fingerprint_text = f"{raw.organization}|{raw.title}|{location or ''}".casefold()
     now = datetime.now(timezone.utc)
@@ -97,7 +115,7 @@ def normalize(raw: RawOpportunity) -> dict[str, Any]:
         "published_at": raw.published_at, "funding_status": funding,
         "degree_requirements": _degree_requirements(combined), "major_requirements": _major_requirements(text),
         "nationality_restrictions": None, "minimum_gpa": minimum_gpa, "gpa_scale": gpa_scale,
-        "language_requirements": None, "required_skills": _required_skills(text), "preferred_skills": None,
+        "language_requirements": None, "required_skills": _without_organization(_required_skills(text), raw.organization), "preferred_skills": None,
         "fields": fields, "keywords": skills, "raw_source_text": text,
         "collected_at": now, "last_verified_at": now,
         "active": deadline is None or deadline >= now.date(),

@@ -51,6 +51,10 @@ export default function OpportunityCard({
         <span>{opportunity.deadline ? `Deadline ${opportunity.deadline}` : "Deadline not published"}</span>
       </div>
 
+      {item.eligibility.failed.map((reason) => (
+        <p className="failedLine" key={reason}>× {reason}</p>
+      ))}
+
       <div className="scoreBlock">
         <div className="scoreBadge">
           <strong>{Math.round(item.match.overall_score)}%</strong>

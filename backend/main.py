@@ -75,17 +75,30 @@ def get_opportunity(opportunity_id: str, user: User = Depends(get_current_user),
     saved = db.scalar(select(SavedOpportunity.id).where(SavedOpportunity.user_id == user.id, SavedOpportunity.opportunity_id == opportunity_id)) is not None
     return opportunity_out(opportunity, saved)
 
+PROFILE_REQUIRED = "Create a profile before requesting recommendations"
+
+def recommendation_for(profile: StudentProfile, opportunity: Opportunity, saved: bool) -> dict:
+    return {"opportunity": opportunity_out(opportunity, saved), "eligibility": evaluate_eligibility(profile, opportunity), "match": score_relevance(profile, opportunity)}
+
 @app.get("/api/recommendations", response_model=list[RecommendationOut])
-def recommendations(limit: int = Query(50, ge=1, le=200), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if user.profile is None: raise HTTPException(409, "Create a profile before requesting recommendations")
+def recommendations(limit: int = Query(50, ge=1, le=200), include_ineligible: bool = Query(False, description="Also return listings with a failed published requirement, ranked last, so the reasons can be shown."), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.profile is None: raise HTTPException(409, PROFILE_REQUIRED)
     saved = set(db.scalars(select(SavedOpportunity.opportunity_id).where(SavedOpportunity.user_id == user.id)).all())
     results = []
     for opportunity in db.scalars(select(Opportunity).where(Opportunity.active.is_(True))).all():
-        eligibility = evaluate_eligibility(user.profile, opportunity)
-        if eligibility["status"] == "ineligible": continue
-        results.append({"opportunity": opportunity_out(opportunity, opportunity.id in saved), "eligibility": eligibility, "match": score_relevance(user.profile, opportunity)})
-    results.sort(key=lambda item: (-item["match"]["overall_score"], item["opportunity"].title))
+        result = recommendation_for(user.profile, opportunity, opportunity.id in saved)
+        if result["eligibility"]["status"] == "ineligible" and not include_ineligible: continue
+        results.append(result)
+    results.sort(key=lambda item: (item["eligibility"]["status"] == "ineligible", -item["match"]["overall_score"], item["opportunity"].title))
     return results[:limit]
+
+@app.get("/api/recommendations/{opportunity_id}", response_model=RecommendationOut)
+def recommendation(opportunity_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    opportunity = db.get(Opportunity, opportunity_id)
+    if opportunity is None: raise HTTPException(404, "Opportunity not found")
+    if user.profile is None: raise HTTPException(409, PROFILE_REQUIRED)
+    saved = db.scalar(select(SavedOpportunity.id).where(SavedOpportunity.user_id == user.id, SavedOpportunity.opportunity_id == opportunity_id)) is not None
+    return recommendation_for(user.profile, opportunity, saved)
 
 @app.get("/api/saved", response_model=list[OpportunityOut])
 def list_saved(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
