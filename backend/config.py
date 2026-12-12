@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def must_be_postgresql(cls, value: str) -> str:
+        # Hosting providers (e.g. Render) give "postgres://" or "postgresql://" URLs; this project uses the psycopg 3 driver.
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                value = "postgresql+psycopg://" + value[len(prefix):]
         if not value.startswith("postgresql"):
             raise ValueError("DATABASE_URL must be a PostgreSQL URL, e.g. postgresql+psycopg://user:password@localhost:5432/opportunitymatch")
         return value
