@@ -757,7 +757,7 @@ a.summaryCard:hover { transform: translateY(-2px); }
 
 .examForm {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
   gap: 0 16px;
   align-items: end;
 }
@@ -768,7 +768,7 @@ a.summaryCard:hover { transform: translateY(-2px); }
 
 .examList li {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 110px 110px 90px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) 110px 110px 90px 100px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 12px 0;
@@ -854,7 +854,7 @@ a.summaryCard:hover { transform: translateY(-2px); }
 
 /* --- Exams, availability ---------------------------------------------------------------------- */
 
-.examList li.editing { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+.examList li.editing { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
 .examList li.editing input, .examList li.editing select { height: 44px; padding: 8px 12px; }
 .examList li.dayOffRow { grid-template-columns: 160px minmax(0, 1fr) auto; }
 .rowActions { display: flex; gap: 12px; justify-content: flex-end; align-items: center; }

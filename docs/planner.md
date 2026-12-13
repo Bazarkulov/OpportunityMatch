@@ -1,6 +1,6 @@
 # ExamSprint study planner
 
-The student enters exams (course, date, difficulty 1–5) and when they can study. The app turns them
+The student enters exams (course, date, difficulty 1–5, importance 1–5) and when they can study. The app turns them
 into a day-by-day study plan such as `Mon 14 Dec: Calculus II 5h, Physics 1h`, and tracks progress as
 sessions are ticked off.
 
@@ -26,20 +26,26 @@ renaming a course updates its exams. Deleting a course keeps its exams and tasks
 
 ## Algorithm
 
-1. **Hours needed.** Each exam needs `difficulty × 3` hours (difficulty 1 → 3 h … 5 → 15 h).
-   Hours already marked done count towards that.
+1. **Hours needed.** Each exam starts at `difficulty × 3` hours (difficulty 1 → 3 h … 5 → 15 h).
+   Importance adjusts the target by 10% per level above or below 3. Completed hours count towards it.
 2. **Window.** Hours go on the days from today up to the day **before** the exam.
    An exam that is today or over gets no new hours.
-3. **Priority.** Exams are planned in date order (harder first on the same date), so the nearest
-   exam gets the free time first.
+3. **Priority.** Exams are planned in date order, then importance and difficulty, so the nearest exam
+   gets first access to time and more important exams win ties.
 4. **Spreading.** Each hour goes to the day in the exam's window where that subject has the fewest hours
    so far; on a tie, the least busy day, then the earlier day. Every subject is therefore studied across
    its whole window and mixed with others, instead of being done in one block or crammed at the end.
-5. **Daily limit.** No day gets more hours than the student set for that weekday in Availability
-   (0–12, default 6), and days off get none. Hours that do not fit are reported
+5. **Daily limit.** No day gets more than the lower of the overall daily maximum and the weekday
+   setting in Availability (0–12, default 6), and days off get none. Hours that do not fit are reported
    ("Physics: 6 h do not fit before the exam").
 
 The result is deterministic: the same exams always give the same plan.
+
+Opening the study plan after one or more unfinished session dates have passed automatically
+redistributes open preparation work over remaining available days. Completed sessions are preserved.
+The planner also flags exams within seven days when less than 60% of their target preparation hours
+are scheduled. Break guidance is calculated between hourly study blocks and shown per day. Since the
+planner assigns hours to dates rather than clock times, breaks are guidance rather than timed events.
 
 ### Worked example (6 h every day, no days off, today = Sun 13 Dec)
 
@@ -79,7 +85,7 @@ Tue 22 Dec: English Writing 1h
   today, the streak up to yesterday still counts, so it does not look broken in the morning.
 - **Hours done** in the last 7 days and in total; **missed sessions** (past and not done).
 - **Planned vs done hours per day** for the past week and the coming week (chart, with a table view).
-- **Readiness** per upcoming exam = done hours ÷ hours the exam needs (`difficulty × 3`), at most 100%.
+- **Readiness** per upcoming exam = done hours ÷ its importance-adjusted target, at most 100%.
 
 ## Calendar export
 

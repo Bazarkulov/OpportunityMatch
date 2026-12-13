@@ -26,11 +26,11 @@ collection_runs   (log of each collection run)
 | `saved_opportunities` | Junction table: which user saved which listing | UNIQUE `(user_id, opportunity_id)`; both foreign keys `ON DELETE CASCADE` |
 | `collection_runs` | Audit log of collection runs | CHECK on `status` |
 | `courses` | The student's courses (name, optional code and instructor) | UNIQUE `(user_id, name)`; `user_id` `ON DELETE CASCADE` |
-| `exams` | Study planner: a student's exam (subject, date, difficulty, optional course) | `user_id` `ON DELETE CASCADE`; `course_id` `ON DELETE SET NULL`; CHECK `difficulty BETWEEN 1 AND 5` |
+| `exams` | Study planner: a student's exam (subject, date, difficulty, importance, optional course) | `user_id` `ON DELETE CASCADE`; `course_id` `ON DELETE SET NULL`; CHECK difficulty and importance are 1–5 |
 | `study_tasks` | Study planner: hours of one exam on one day, with `done` | UNIQUE `(exam_id, day)`; CHECK `hours > 0`; `exam_id` and `user_id` `ON DELETE CASCADE`; index on `(user_id, day)` |
 | `weekly_availability` | Study planner: hours the student can study on each weekday | UNIQUE `(user_id, weekday)`; CHECK `weekday BETWEEN 0 AND 6`, `hours BETWEEN 0 AND 12`; a missing weekday means 6 h |
 | `days_off` | Study planner: dates with no study, with an optional reason | UNIQUE `(user_id, day)` |
-| `study_settings` | Study planner: fingerprint of the inputs of the last generated plan | `user_id` is the primary key (one row per user) |
+| `study_settings` | Study planner: plan fingerprint, daily maximum and break guidance | `user_id` is the primary key (one row per user) |
 | `tasks` | To-do: assignment, meeting, errand, housework, personal or other task, with optional date, times, place, notes and course | CHECK on `category` and `priority`; CHECK `end_time > start_time`; CHECK a time needs a date; `course_id` `ON DELETE SET NULL`; index on `(user_id, due_date)` |
 | `applications` | Application tracker: one application and its stage | CHECK `status IN (planning, applied, interview, offer, rejected)`; UNIQUE `(user_id, opportunity_id)`; `opportunity_id` `ON DELETE SET NULL` (manual applications have none) |
 

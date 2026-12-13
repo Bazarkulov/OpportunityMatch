@@ -16,7 +16,7 @@ from backend.dependencies import get_current_user
 from backend.ical import CalendarEvent, build_ics
 from backend.models import DayOff, Exam, StudySettings, StudyTask, User, WeeklyAvailability, utcnow
 from backend.routers.courses import find_course, get_or_create_course
-from backend.planner import DEFAULT_DAILY_HOURS, ExamInput, StudySession, build_plan, study_streak, target_hours
+from backend.planner import DEFAULT_DAILY_HOURS, ExamInput, StudySession, build_plan, study_streak, target_hours_for_exam
 from backend.schemas import (AvailabilityOut, AvailabilityUpdate, DayOffCreate, DayOffOut, ExamCreate, ExamOut,
                              ExamUpdate, PlanOut, PlanRequest, StatsOut, TaskUpdate)
 
@@ -83,12 +83,12 @@ def settings_for(db: Session, user: User) -> StudySettings:
     return settings
 
 
-def plan_signature(db: Session, user: User, daily_hours: int | None) -> str:
+def plan_signature(db: Session, user: User, daily_hours: int | None, daily_limit: int | None = None) -> str:
     """Fingerprint of everything a plan is generated from. If it differs from the one stored at
     generation time, the plan is outdated."""
     inputs = {
-        "exams": [[e.id, e.exam_date.isoformat(), e.difficulty] for e in user_exams(db, user)],
-        "hours": [daily_hours] * 7 if daily_hours else weekday_hours(db, user),
+        "exams": [[e.id, e.exam_date.isoformat(), e.difficulty, e.importance] for e in user_exams(db, user)],
+        "hours": [min(daily_hours or DEFAULT_DAILY_HOURS, daily_limit or 12)] * 7 if daily_hours else [min(h, daily_limit or 12) for h in weekday_hours(db, user)],
         "days_off": [d.day.isoformat() for d in user_days_off(db, user)],
     }
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
@@ -100,12 +100,27 @@ def exam_out(exam: Exam, tasks: list[StudyTask], today: date) -> dict:
     upcoming = exam.exam_date > today
     return {
         "id": exam.id, "subject": exam.subject, "course_id": exam.course_id,
-        "exam_date": exam.exam_date, "difficulty": exam.difficulty,
+        "exam_date": exam.exam_date, "difficulty": exam.difficulty, "importance": exam.importance,
         "days_left": (exam.exam_date - today).days,
-        "target_hours": target_hours(exam.difficulty),
+        "target_hours": target_hours_for_exam(ExamInput(exam.id, exam.subject, exam.exam_date, exam.difficulty, exam.importance)),
         "planned_hours": planned, "done_hours": done,
-        "unscheduled_hours": max(0, target_hours(exam.difficulty) - planned) if upcoming else 0,
+        "unscheduled_hours": max(0, target_hours_for_exam(ExamInput(exam.id, exam.subject, exam.exam_date, exam.difficulty, exam.importance)) - planned) if upcoming else 0,
     }
+
+
+def recommendations(db: Session, user: User, today: date) -> list[str]:
+    """Flag near exams with less than 60% of preparation hours covered by the current schedule."""
+    all_tasks = tasks_by_exam(user_tasks(db, user))
+    messages = []
+    for exam in user_exams(db, user):
+        days_left = (exam.exam_date - today).days
+        if not 0 <= days_left <= 7:
+            continue
+        target = target_hours_for_exam(ExamInput(exam.id, exam.subject, exam.exam_date, exam.difficulty, exam.importance))
+        covered = sum(t.hours for t in all_tasks[exam.id])
+        if target and covered / target < 0.6:
+            messages.append(f"{exam.subject}: {target - covered} h of preparation are not yet scheduled before the exam.")
+    return messages
 
 
 def tasks_by_exam(tasks: list[StudyTask]) -> dict[str, list[StudyTask]]:
@@ -119,6 +134,8 @@ def plan_out(db: Session, user: User, today: date) -> dict:
     exams = user_exams(db, user)
     tasks = user_tasks(db, user)
     by_exam = tasks_by_exam(tasks)
+    settings = db.get(StudySettings, user.id)
+    break_duration = settings.break_minutes if settings else 10
     exam_order = {exam.id: index for index, exam in enumerate(exams)}
 
     by_day: dict[date, list[StudyTask]] = defaultdict(list)
@@ -130,14 +147,14 @@ def plan_out(db: Session, user: User, today: date) -> dict:
         days.append({
             "day": day,
             "total_hours": sum(t.hours for t in day_tasks),
+            "break_minutes": max(0, sum(t.hours for t in day_tasks) - 1) * break_duration,
             "tasks": [{"id": t.id, "exam_id": t.exam_id, "subject": t.exam.subject, "day": t.day, "hours": t.hours,
                        "done": t.done, "missed": t.day < today and not t.done} for t in day_tasks],
         })
 
-    settings = db.get(StudySettings, user.id)
     generated = settings is not None and settings.plan_signature is not None
     has_upcoming = any(exam.exam_date > today for exam in exams)
-    outdated = has_upcoming and (not generated or settings.plan_signature != plan_signature(db, user, settings.plan_daily_hours))
+    outdated = has_upcoming and (not generated or settings.plan_signature != plan_signature(db, user, settings.plan_daily_hours, settings.daily_limit if settings else 6))
 
     total = sum(t.hours for t in tasks)
     done = sum(t.hours for t in tasks if t.done)
@@ -149,7 +166,30 @@ def plan_out(db: Session, user: User, today: date) -> dict:
         "progress": {"done_hours": done, "total_hours": total, "percent": round(100 * done / total) if total else 0},
         "generated": generated,
         "outdated": outdated,
+        "daily_limit": settings.daily_limit if settings else 6,
+        "break_minutes": settings.break_minutes if settings else 10,
+        "recommendations": recommendations(db, user, today),
     }
+
+
+def regenerate(db: Session, user: User, today: date, daily_hours: int | None = None) -> None:
+    """Replace open work with a fresh plan while retaining every completed session."""
+    exams = user_exams(db, user)
+    settings = settings_for(db, user)
+    plan = build_plan(
+        [ExamInput(e.id, e.subject, e.exam_date, e.difficulty, e.importance) for e in exams], today,
+        daily_hours or DEFAULT_DAILY_HOURS,
+        [StudySession(t.exam_id, t.day, t.hours) for t in user_tasks(db, user) if t.done],
+        weekday_hours=None if daily_hours else weekday_hours(db, user),
+        days_off={d.day for d in user_days_off(db, user)},
+        daily_limit=settings.daily_limit,
+    )
+    db.execute(delete(StudyTask).where(StudyTask.user_id == user.id, StudyTask.done.is_(False)))
+    db.add_all(StudyTask(user_id=user.id, exam_id=s.exam_id, day=s.day, hours=s.hours) for s in plan.sessions)
+    settings.plan_signature = plan_signature(db, user, daily_hours, settings.daily_limit)
+    settings.plan_daily_hours = daily_hours
+    settings.plan_generated_at = utcnow()
+    db.commit()
 
 
 # --- Exams ---------------------------------------------------------------------------------------
@@ -170,7 +210,7 @@ def add_exam(body: ExamCreate, today: date | None = Query(None),
     elif body.new_course:
         course = get_or_create_course(db, user, body.new_course)
     exam = Exam(user_id=user.id, subject=course.name if course else body.subject, course_id=course.id if course else None,
-                exam_date=body.exam_date, difficulty=body.difficulty)
+                exam_date=body.exam_date, difficulty=body.difficulty, importance=body.importance)
     db.add(exam)
     db.commit()
     return exam_out(exam, [], today)
@@ -198,6 +238,8 @@ def update_exam(exam_id: str, body: ExamUpdate, today: date | None = Query(None)
         exam.course_id = None
     if body.difficulty is not None:
         exam.difficulty = body.difficulty
+    if body.importance is not None:
+        exam.importance = body.importance
     db.commit()
     db.expire_all()
     return exam_out(exam, list(exam.tasks), today)
@@ -213,7 +255,10 @@ def delete_exam(exam_id: str, user: User = Depends(get_current_user), db: Sessio
 
 @router.get("/plan", response_model=PlanOut)
 def get_plan(today: date | None = Query(None), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return plan_out(db, user, resolve_today(today))
+    today = resolve_today(today)
+    if any(task.day < today and not task.done for task in user_tasks(db, user)):
+        regenerate(db, user, today)
+    return plan_out(db, user, today)
 
 
 @router.post("/plan", response_model=PlanOut)
@@ -222,23 +267,7 @@ def generate_plan(body: PlanRequest, user: User = Depends(get_current_user), db:
     count towards each exam's hours; missed sessions are dropped and their hours planned again.
     Uses the student's weekly availability and days off, or one `daily_hours` limit if given."""
     today = resolve_today(body.today)
-    exams = user_exams(db, user)
-    done = [t for t in user_tasks(db, user) if t.done]
-    plan = build_plan(
-        [ExamInput(e.id, e.subject, e.exam_date, e.difficulty) for e in exams], today,
-        body.daily_hours or DEFAULT_DAILY_HOURS,
-        [StudySession(t.exam_id, t.day, t.hours) for t in done],
-        weekday_hours=None if body.daily_hours else weekday_hours(db, user),
-        days_off={d.day for d in user_days_off(db, user)},
-    )
-    db.execute(delete(StudyTask).where(StudyTask.user_id == user.id, StudyTask.done.is_(False)))
-    db.add_all(StudyTask(user_id=user.id, exam_id=s.exam_id, day=s.day, hours=s.hours) for s in plan.sessions)
-    settings = settings_for(db, user)
-    settings.plan_signature = plan_signature(db, user, body.daily_hours)
-    settings.plan_daily_hours = body.daily_hours
-    settings.plan_generated_at = utcnow()
-    db.commit()
-    db.expire_all()
+    regenerate(db, user, today, body.daily_hours)
     return plan_out(db, user, today)
 
 
@@ -256,8 +285,11 @@ def update_task(task_id: str, body: TaskUpdate, today: date | None = Query(None)
 # --- Availability --------------------------------------------------------------------------------
 
 def availability_out(db: Session, user: User) -> dict:
+    settings = db.get(StudySettings, user.id)
     return {"weekday_hours": weekday_hours(db, user),
-            "days_off": [{"id": d.id, "day": d.day, "reason": d.reason} for d in user_days_off(db, user)]}
+            "days_off": [{"id": d.id, "day": d.day, "reason": d.reason} for d in user_days_off(db, user)],
+            "daily_limit": settings.daily_limit if settings else 6,
+            "break_minutes": settings.break_minutes if settings else 10}
 
 
 @router.get("/availability", response_model=AvailabilityOut)
@@ -270,6 +302,9 @@ def set_availability(body: AvailabilityUpdate, user: User = Depends(get_current_
     db.execute(delete(WeeklyAvailability).where(WeeklyAvailability.user_id == user.id))
     db.add_all(WeeklyAvailability(user_id=user.id, weekday=weekday, hours=hours)
                for weekday, hours in enumerate(body.weekday_hours))
+    settings = settings_for(db, user)
+    settings.daily_limit = body.daily_limit
+    settings.break_minutes = body.break_minutes
     db.commit()
     return availability_out(db, user)
 
@@ -327,7 +362,7 @@ def get_stats(today: date | None = Query(None), user: User = Depends(get_current
         if exam.exam_date < today:
             continue
         exam_done = sum(t.hours for t in by_exam[exam.id] if t.done)
-        target = target_hours(exam.difficulty)
+        target = target_hours_for_exam(ExamInput(exam.id, exam.subject, exam.exam_date, exam.difficulty, exam.importance))
         exams.append({
             "exam_id": exam.id, "subject": exam.subject, "exam_date": exam.exam_date,
             "days_left": (exam.exam_date - today).days, "target_hours": target,

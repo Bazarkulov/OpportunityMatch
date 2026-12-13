@@ -6,7 +6,7 @@ StudentHub is a management system for students with three modules behind one acc
   fellowships that fit the student. It collects listings from public job boards and a curated scholarship
   file, checks **whether the student can apply** (eligibility) and **how well each one fits** (relevance
   score), and explains both.
-- **ExamSprint study planner**: the student enters subjects, exam dates and difficulty, and the app spreads
+- **ExamSprint study planner**: the student enters subjects, exam dates, difficulty and importance, and the app spreads
   study hours across the days before the exams, then tracks progress as sessions are ticked off.
 - **Calendar and to-do**: one calendar shows everything with a date: exams, study sessions, assignments
   and other tasks, application deadlines and days off. The to-do list holds assignments, meetings,
@@ -36,10 +36,10 @@ Opportunities → Discover · Saved · Applications.
 | **Application tracker** | Board with five stages (planning, applied, interview, offer, rejected); drag cards between stages; track a listing from Discover or Saved, or add any application by hand; notes and deadline countdown per card |
 | Collection | ~430 listings from 24 company job boards (Greenhouse, Lever) plus 20 curated scholarships/fellowships |
 | **Study planner: courses** | The student's course list (name, optional code and instructor), with exam and open-task counts; picked when adding an exam or a task, and a new course can be created from the exam form |
-| **Study planner: exams** | Add, edit and delete exams: course, date, difficulty (1–5); list with countdown and hours studied |
-| **Study planner: generate plan** | Spreads `difficulty × 3` hours per exam over the days before it, nearest exam first, within the student's hours per weekday and skipping days off; reports hours that do not fit and when the plan is outdated |
+| **Study planner: exams** | Add, edit and delete exams: course, date, difficulty and importance (1–5); list with countdown and hours studied |
+| **Study planner: adaptive schedule** | Replans missed work automatically while preserving completed sessions; uses subject difficulty and exam importance, daily maximums, break guidance and preparation warnings |
 | **Study planner: mark done** | Tick off sessions; progress in % per plan and per exam; regenerating keeps done sessions and reschedules missed ones |
-| **Study planner: availability** | Study hours for each weekday (0–12) and days off with a reason |
+| **Study planner: availability** | Study hours for each weekday, a maximum daily limit, break guidance and days off with a reason |
 | **Study planner: statistics** | Study streak, hours done, missed sessions, planned vs done hours per day, readiness % per exam |
 | **To-do** | Tasks with a category (assignment, meeting, errand, housework, personal, other), priority, optional date, start and end time, place, notes and course; views To do / Today / Overdue / Done, grouped by when they are due |
 | **Calendar** | Month, week (time grid) and agenda views of exams, study sessions, tasks, application deadlines, saved-listing deadlines and days off; filters per kind; day panel to tick items off and add a task; export to Google/Apple Calendar or Outlook (.ics) |
@@ -157,6 +157,9 @@ To use another database for tests, set `TEST_DATABASE_URL`.
 | `GREENHOUSE_BOARDS`, `LEVER_SITES` | Optional comma-separated job boards; defaults are in `backend/config.py` |
 | `CURATED_DATA_PATH` | Curated listings file (default `data/curated_opportunities.json`; empty disables it) |
 | `COLLECTION_ADMIN_TOKEN` | Optional; enables `POST /api/collection/refresh` with header `X-Collection-Key` |
+| `OPENWEBNINJA_API_KEY` | Optional; enables JSearch internship/research listings. Keep the key private in `.env`. |
+| `JSEARCH_QUERIES`, `JSEARCH_COUNTRY`, `JSEARCH_PAGE_LIMIT` | Optional JSearch queries, country code, and pages per query (1–5). Check your provider quota before increasing pages. |
+| `INDEED_API_KEY`, `INDEED_QUERIES` | Optional OpenWeb Ninja Realtime Indeed Data search source. Keep the key private in `.env`; queries are individually billed API calls. |
 
 ## API
 
@@ -196,7 +199,7 @@ User data is always taken from the login token; a caller cannot request another 
 - Curated scholarships are sample data, and their deadlines are fixed dates; once passed, they are hidden.
 - Recommendations are scored in Python on every request (about 0.2 s for ~430 listings).
 - Applications are completed on the publisher's site.
-- Study planner: hours are planned in whole hours, and every exam needs `difficulty × 3` hours; the
+- Study planner: hours are planned in whole hours, with a baseline of `difficulty × 3` adjusted by exam importance; the
   student cannot set a custom number of hours per exam. Study sessions have a day but no clock time, so
   the calendar shows them as all-day items. Tasks can have a time.
 - There are no reminders or notifications, and tasks do not repeat (a weekly meeting is added once per week).

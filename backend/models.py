@@ -172,13 +172,17 @@ class Course(Base):
 class Exam(Base):
     """An exam the student is preparing for."""
     __tablename__ = "exams"
-    __table_args__ = (CheckConstraint("difficulty BETWEEN 1 AND 5", name="ck_exam_difficulty"),)
+    __table_args__ = (
+        CheckConstraint("difficulty BETWEEN 1 AND 5", name="ck_exam_difficulty"),
+        CheckConstraint("importance BETWEEN 1 AND 5", name="ck_exam_importance"),
+    )
 
     id: Mapped[str] = uuid_primary_key()
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     subject: Mapped[str] = mapped_column(String(120))
     exam_date: Mapped[date] = mapped_column(Date)
     difficulty: Mapped[int] = mapped_column(Integer)  # 1 = easy ... 5 = very hard
+    importance: Mapped[int] = mapped_column(Integer, default=3, server_default="3")  # 1 = low ... 5 = critical
     # Added after the first release: see MIGRATIONS in backend/database.py. NULL = exam without a course.
     course_id: Mapped[str | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"), index=True)
     created_at: Mapped[datetime] = timestamp()
@@ -243,6 +247,8 @@ class StudySettings(Base):
     plan_signature: Mapped[str | None] = mapped_column(String(64))
     plan_daily_hours: Mapped[int | None] = mapped_column(Integer)  # one limit for every day, if the plan used one
     plan_generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    daily_limit: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
+    break_minutes: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
 
 
 # --- Opportunities: application tracker ----------------------------------------------------------

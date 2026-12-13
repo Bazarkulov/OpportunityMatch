@@ -195,6 +195,7 @@ class ExamCreate(BaseModel):
     new_course: str | None = Field(None, max_length=120)
     exam_date: date
     difficulty: int = Field(ge=1, le=5)
+    importance: int = Field(default=3, ge=1, le=5)
 
     @model_validator(mode="after")
     def one_subject(self) -> "ExamCreate":
@@ -211,6 +212,7 @@ class ExamUpdate(BaseModel):
     new_course: str | None = Field(None, max_length=120)
     exam_date: date | None = None
     difficulty: int | None = Field(None, ge=1, le=5)
+    importance: int | None = Field(None, ge=1, le=5)
 
     @model_validator(mode="after")
     def clean_subject(self) -> "ExamUpdate":
@@ -227,6 +229,7 @@ class ExamOut(BaseModel):
     course_id: str | None
     exam_date: date
     difficulty: int
+    importance: int
     days_left: int
     target_hours: int
     planned_hours: int  # done + not yet done
@@ -247,6 +250,7 @@ class StudyTaskOut(BaseModel):
 class PlanDay(BaseModel):
     day: date
     total_hours: int
+    break_minutes: int
     tasks: list[StudyTaskOut]
 
 
@@ -264,6 +268,9 @@ class PlanOut(BaseModel):
     progress: PlanProgress
     generated: bool  # a plan has been generated at least once
     outdated: bool  # exams, availability or days off changed since the plan was generated
+    daily_limit: int
+    break_minutes: int
+    recommendations: list[str]
 
 
 class PlanRequest(BaseModel):
@@ -274,6 +281,8 @@ class PlanRequest(BaseModel):
 
 class AvailabilityUpdate(BaseModel):
     weekday_hours: list[int] = Field(min_length=7, max_length=7)  # Monday first, 0-12 each
+    daily_limit: int = Field(default=6, ge=1, le=12)
+    break_minutes: int = Field(default=10, ge=0, le=60)
 
     @model_validator(mode="after")
     def hours_in_range(self) -> "AvailabilityUpdate":
@@ -298,6 +307,8 @@ class DayOffOut(BaseModel):
 class AvailabilityOut(BaseModel):
     weekday_hours: list[int]
     days_off: list[DayOffOut]
+    daily_limit: int
+    break_minutes: int
 
 
 class StatsDay(BaseModel):
