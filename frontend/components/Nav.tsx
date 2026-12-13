@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type Tab = { href: string; label: string };
 
@@ -62,6 +63,7 @@ export default function Nav() {
             </Link>
           ))}
           <span className="navDivider" aria-hidden="true" />
+          <ThemeToggle />
           <Link href="/profile" className={pathname === "/profile" ? "active" : ""}>Profile</Link>
           <button className="linkButton" type="button" onClick={logout}>Log out</button>
         </nav>

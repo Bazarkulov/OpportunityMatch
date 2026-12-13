@@ -2,6 +2,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Login() {
   const router = useRouter();
@@ -36,6 +37,7 @@ export default function Login() {
 
   return (
     <main className="authPage">
+      <ThemeToggle className="floating" />
       <section className="hero">
         <span className="eyebrow">StudentHub · your student life, organized</span>
         <h1>Find opportunities and plan your exams in one place.</h1>
