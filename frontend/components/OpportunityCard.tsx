@@ -1,8 +1,41 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { api, errorMessage, Recommendation } from "@/lib/api";
+import { CSSProperties, useState } from "react";
+import Icon from "@/components/Icon";
+import { api, EligibilityStatus, errorMessage, Opportunity, Recommendation } from "@/lib/api";
 import { deadlineLabel, isClosingSoon } from "@/lib/format";
+
+export const STATUS_TEXT: Record<EligibilityStatus, string> = {
+  eligible: "Eligible",
+  uncertain: "Check eligibility",
+  ineligible: "Not eligible",
+};
+
+/** The first letter of the organization, for the coloured tile on cards. */
+export function orgInitial(organization: string) {
+  return organization.trim()[0]?.toUpperCase() ?? "?";
+}
+
+/** Location, deadline and funding as small chips (the deadline is highlighted when it is close). */
+export function OpportunityChips({ opportunity, deadline = true }: { opportunity: Opportunity; deadline?: boolean }) {
+  const soon = isClosingSoon(opportunity.deadline);
+  return (
+    <div className="infoChips compact">
+      <span><Icon name={opportunity.remote ? "globe" : "pin"} size={14} />{opportunity.location || (opportunity.remote ? "Remote" : "Location not published")}</span>
+      {deadline && <span className={soon ? "soon" : ""}><Icon name="clock" size={14} />{deadlineLabel(opportunity.deadline)}</span>}
+      {opportunity.funding_status && <span><Icon name="money" size={14} />{opportunity.funding_status}</span>}
+    </div>
+  );
+}
+
+/** A small match-score ring (the same look as the big one on the detail page). */
+export function MiniRing({ score }: { score: number }) {
+  return (
+    <div className="miniRing" style={{ "--p": score } as CSSProperties} role="img" aria-label={`${score}% profile match`}>
+      <b>{score}<small>%</small></b>
+    </div>
+  );
+}
 
 export default function OpportunityCard({
   item,
@@ -15,11 +48,14 @@ export default function OpportunityCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const opportunity = item.opportunity;
+  const { status, passed, failed, unknown } = item.eligibility;
+  const score = Math.round(item.match.overall_score);
+  const matched = item.match.matched_characteristics;
+  const href = `/opportunity/?id=${opportunity.id}`;
 
   async function toggle() {
     setBusy(true);
     setError("");
-
     try {
       const nextSaved = !saved;
       await api(`/api/saved/${opportunity.id}`, { method: saved ? "DELETE" : "POST" });
@@ -33,99 +69,92 @@ export default function OpportunityCard({
   }
 
   return (
-    <article className="card">
-      <div className="cardTop">
-        <span className="eyebrow">{opportunity.opportunity_type || "Opportunity"}</span>
-        <span className={`status ${item.eligibility.status}`}>{item.eligibility.status}</span>
-      </div>
-
-      <div className="badges">
-        {saved && <span className="savedBadge">Saved</span>}
-        {opportunity.sample && <span className="sampleBadge" title="Demonstration data, not a real listing">Sample listing</span>}
-      </div>
-
-      <h2>
-        <Link href={`/opportunity/?id=${opportunity.id}`}>{opportunity.title}</Link>
-      </h2>
-
-      <p className="organization">{opportunity.organization}</p>
-
-      <div className="meta">
-        <span>{opportunity.location || "Location not published"}</span>
-        <span className={isClosingSoon(opportunity.deadline) ? "deadlineBadge" : ""}>{deadlineLabel(opportunity.deadline)}</span>
-        {opportunity.funding_status && <span>{opportunity.funding_status}</span>}
-      </div>
-
-      {item.eligibility.failed.map((reason) => (
-        <p className="failedLine" key={reason}>× {reason}</p>
-      ))}
-
-      <div className="scoreBlock">
-        <div className="scoreBadge">
-          <strong>{Math.round(item.match.overall_score)}%</strong>
+    <article className={`card oppCard ${status}`}>
+      <div className="oppCardHead">
+        <div className="orgTile small" aria-hidden="true">{orgInitial(opportunity.organization)}</div>
+        <div className="oppCardKind">
+          <span className="typeTag">{opportunity.opportunity_type || "Opportunity"}</span>
+          <span className={`statusPill ${status}`}><i />{STATUS_TEXT[status]}</span>
         </div>
-        <div>
-          <div className="scoreLabel">Profile match</div>
-          <p>
-            {item.match.matched_characteristics.length
-              ? `Strong matches: ${item.match.matched_characteristics.slice(0, 3).join(", ")}`
-              : "Recommendation based on your overall profile."}
-          </p>
+        <button
+          type="button"
+          className={`bookmark${saved ? " on" : ""}`}
+          disabled={busy}
+          onClick={toggle}
+          aria-pressed={saved}
+          aria-label={saved ? "Remove from saved" : "Save for later"}
+          title={saved ? "Saved: click to remove" : "Save for later"}
+        >
+          <Icon name="bookmark" size={18} />
+        </button>
+      </div>
+
+      <div className="oppCardTitle">
+        <h2><Link href={href}>{opportunity.title}</Link></h2>
+        <p className="organization">
+          <span>{opportunity.organization}</span>
+          {opportunity.sample && <span className="sampleBadge" title="Demonstration data, not a real listing">Sample</span>}
+        </p>
+      </div>
+
+      <OpportunityChips opportunity={opportunity} />
+
+      {failed.length > 0 && (
+        <ul className="cardWarn">
+          {failed.slice(0, 2).map((reason) => <li key={reason}>{reason}</li>)}
+          {failed.length > 2 && <li className="more">+{failed.length - 2} more</li>}
+        </ul>
+      )}
+
+      <div className="matchRow">
+        <MiniRing score={score} />
+        <div className="matchRowText">
+          <span className="scoreLabel">Profile match</span>
+          {matched.length ? (
+            <div className="skillChips mini">
+              {matched.slice(0, 3).map((value) => <span className="have" key={value}>{value}</span>)}
+              {matched.length > 3 && <span>+{matched.length - 3}</span>}
+            </div>
+          ) : (
+            <p>Based on your overall profile.</p>
+          )}
         </div>
       </div>
 
       <details className="matchDetails">
         <summary>Why this match?</summary>
         <p className="explanationIntro">{item.match.explanation}</p>
-
         {item.match.components.map((component) => (
           <div className="component" key={component.name}>
             <div>
               <span>{component.name.replaceAll("_", " ")}</span>
               <b>{Math.round(component.score)}%</b>
             </div>
-            <div className="bar">
-              <i style={{ width: `${component.score}%` }} />
-            </div>
-            <small>{component.explanation}</small>
+            <div className="bar"><i style={{ width: `${component.score}%` }} /></div>
           </div>
         ))}
-
-        {item.match.matched_characteristics.length > 0 && (
-          <p><strong>Matched:</strong> {item.match.matched_characteristics.join(", ")}</p>
-        )}
-
         {item.match.missing_preferred_characteristics.length > 0 && (
-          <p>
-            <strong>Missing from your profile:</strong> {item.match.missing_preferred_characteristics.join(", ")}
-          </p>
+          <div className="missingLine">
+            <strong>Missing from your profile</strong>
+            <div className="skillChips mini">
+              {item.match.missing_preferred_characteristics.map((value) => <span key={value}>{value}</span>)}
+            </div>
+          </div>
         )}
-
-        <h3>
-          Eligibility: <span className={`status ${item.eligibility.status}`}>{item.eligibility.status}</span>
-        </h3>
-
-        {item.eligibility.passed.map((reason) => (
-          <p className="check" key={reason}>✓ {reason}</p>
-        ))}
-        {item.eligibility.failed.map((reason) => (
-          <p className="failedLine" key={reason}>× {reason}</p>
-        ))}
-        {item.eligibility.unknown.map((reason) => (
-          <p className="unknownLine" key={reason}>? {reason}</p>
-        ))}
+        {(passed.length > 0 || failed.length > 0 || unknown.length > 0) && (
+          <ul className="eligList">
+            {passed.map((reason) => <li className="check" key={reason}>✓ {reason}</li>)}
+            {failed.map((reason) => <li className="failedLine" key={reason}>× {reason}</li>)}
+            {unknown.map((reason) => <li className="unknownLine" key={reason}>? {reason}</li>)}
+          </ul>
+        )}
       </details>
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      <div className="actions">
-        <Link className="button secondary" href={`/opportunity/?id=${opportunity.id}`}>
-          View details
-        </Link>
-        <button type="button" disabled={busy} onClick={toggle}>
-          {busy ? "Saving…" : saved ? "Saved ✓" : "Save"}
-        </button>
-      </div>
+      <Link className="button secondary viewLink" href={href}>
+        View details <Icon name="arrowRight" size={16} />
+      </Link>
     </article>
   );
 }
