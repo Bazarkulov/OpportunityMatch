@@ -157,9 +157,6 @@ To use another database for tests, set `TEST_DATABASE_URL`.
 | `GREENHOUSE_BOARDS`, `LEVER_SITES` | Optional comma-separated job boards; defaults are in `backend/config.py` |
 | `CURATED_DATA_PATH` | Curated listings file (default `data/curated_opportunities.json`; empty disables it) |
 | `COLLECTION_ADMIN_TOKEN` | Optional; enables `POST /api/collection/refresh` with header `X-Collection-Key` |
-| `OPENWEBNINJA_API_KEY` | Optional; enables JSearch internship/research listings. Keep the key private in `.env`. |
-| `JSEARCH_QUERIES`, `JSEARCH_COUNTRY`, `JSEARCH_PAGE_LIMIT` | Optional JSearch queries, country code, and pages per query (1–5). Check your provider quota before increasing pages. |
-| `INDEED_API_KEY`, `INDEED_QUERIES` | Optional OpenWeb Ninja Realtime Indeed Data search source. Keep the key private in `.env`; queries are individually billed API calls. |
 
 ## API
 
