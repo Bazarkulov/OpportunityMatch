@@ -52,7 +52,7 @@ export default function StudyPlanPage() {
             <div className="panelHeader">
               <h2>{plan.progress.percent}% done</h2>
               <div className="planControls">
-                <Link className="linkButton" href="/planner/availability">Study hours per day →</Link>
+                <Link className="button secondary" href="/planner/availability">Study hours per day</Link>
                 <button type="button" disabled={busy || upcoming.length === 0} onClick={generate}>
                   {plan.generated ? "Regenerate plan" : "Generate plan"}
                 </button>

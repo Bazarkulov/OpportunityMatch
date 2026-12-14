@@ -780,7 +780,7 @@ a.summaryCard:hover { transform: translateY(-2px); }
 .difficulty { color: var(--primary-ink); letter-spacing: 2px; font-size: 0.8rem; }
 .difficulty i { color: var(--line); font-style: normal; }
 
-.planControls { display: flex; align-items: end; gap: 12px; }
+.planControls { display: flex; align-items: center; gap: 12px; }
 .planControls label { margin: 0; font-size: 0.9rem; }
 .planControls input { width: 90px; padding: 8px 10px; }
 
