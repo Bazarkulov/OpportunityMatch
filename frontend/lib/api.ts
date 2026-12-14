@@ -48,7 +48,7 @@ export type Dashboard = {
 // --- ExamSprint study planner (backend/routers/planner.py) ---
 
 export type Exam = {
-  id: string; subject: string; course_id: string | null; exam_date: string; difficulty: number; days_left: number;
+  id: string; subject: string; course_id: string | null; exam_date: string; difficulty: number; importance: number; days_left: number;
   target_hours: number; planned_hours: number; done_hours: number; unscheduled_hours: number;
 };
 
@@ -57,15 +57,18 @@ export type StudyTask = { id: string; exam_id: string; subject: string; day: str
 export type StudyPlan = {
   today: string;
   exams: Exam[];
-  days: { day: string; total_hours: number; tasks: StudyTask[] }[];
+  days: { day: string; total_hours: number; break_minutes: number; tasks: StudyTask[] }[];
   days_off: string[];
   progress: { done_hours: number; total_hours: number; percent: number };
   generated: boolean;
   outdated: boolean;
+  daily_limit: number;
+  break_minutes: number;
+  recommendations: string[];
 };
 
 export type DayOff = { id: string; day: string; reason: string | null };
-export type Availability = { weekday_hours: number[]; days_off: DayOff[] };
+export type Availability = { weekday_hours: number[]; days_off: DayOff[]; daily_limit: number; break_minutes: number };
 
 export type StudyStats = {
   today: string;

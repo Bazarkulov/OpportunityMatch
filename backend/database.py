@@ -31,6 +31,10 @@ MIGRATIONS = (
     # v3.1: exams can belong to a course
     "ALTER TABLE exams ADD COLUMN IF NOT EXISTS course_id UUID REFERENCES courses (id) ON DELETE SET NULL",
     "CREATE INDEX IF NOT EXISTS ix_exams_course_id ON exams (course_id)",
+    # v3.2: adaptive planner controls; defaults preserve existing rows.
+    "ALTER TABLE exams ADD COLUMN IF NOT EXISTS importance INTEGER NOT NULL DEFAULT 3",
+    "ALTER TABLE study_settings ADD COLUMN IF NOT EXISTS daily_limit INTEGER NOT NULL DEFAULT 6",
+    "ALTER TABLE study_settings ADD COLUMN IF NOT EXISTS break_minutes INTEGER NOT NULL DEFAULT 10",
 )
 
 

@@ -64,6 +64,8 @@ export default function StudyPlanPage() {
               <p className="unknownLine">Your exams, availability or days off changed since this plan was made. Regenerate it to include the changes.</p>
             )}
             {missed > 0 && <p className="unknownLine">{missed} past session{missed > 1 ? "s were" : " was"} not marked done. Regenerate the plan to reschedule those hours.</p>}
+            {plan.recommendations.map((message) => <p className="unknownLine" key={message}>Study recommendation: {message}</p>)}
+            <p className="muted">Daily limit: {plan.daily_limit} h · Break guidance: {plan.break_minutes} minutes between hourly blocks.</p>
             {shortfalls.map((exam) => (
               <p className="failedLine" key={exam.id}>
                 {exam.subject}: {exam.unscheduled_hours} h do not fit before the exam. Add study hours or remove days off in Availability.
@@ -89,7 +91,7 @@ export default function StudyPlanPage() {
                         ))}
                         {daysOff.has(day.day) && <span className="dayOffTag">Day off</span>}
                       </div>
-                      <span className="muted">{day.total_hours} h</span>
+                      <span className="muted">{day.total_hours} h{day.break_minutes > 0 && <><br />{day.break_minutes} min break time</>}</span>
                     </li>
                   ))}
                 </ul>

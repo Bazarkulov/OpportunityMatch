@@ -13,6 +13,8 @@ export default function AvailabilityPage() {
   const router = useRouter();
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [hours, setHours] = useState<number[]>([]);
+  const [dailyLimit, setDailyLimit] = useState(6);
+  const [breakMinutes, setBreakMinutes] = useState(10);
   const [loadError, setLoadError] = useState("");
   const [saved, setSaved] = useState(false);
   const [dayOff, setDayOff] = useState({ day: "", reason: "" });
@@ -23,15 +25,15 @@ export default function AvailabilityPage() {
   useEffect(() => {
     requireAuth(router);
     api<Availability>("/api/planner/availability")
-      .then((value) => { setAvailability(value); setHours(value.weekday_hours); })
+      .then((value) => { setAvailability(value); setHours(value.weekday_hours); setDailyLimit(value.daily_limit); setBreakMinutes(value.break_minutes); })
       .catch((e) => setLoadError(errorMessage(e, "Could not load your availability.")));
   }, [router]);
 
   function saveHours(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    save.run(() => api<Availability>("/api/planner/availability", { method: "PUT", body: JSON.stringify({ weekday_hours: hours }) }),
-      (value) => { setAvailability(value); setSaved(true); });
+    save.run(() => api<Availability>("/api/planner/availability", { method: "PUT", body: JSON.stringify({ weekday_hours: hours, daily_limit: dailyLimit, break_minutes: breakMinutes }) }),
+      (value) => { setAvailability(value); setDailyLimit(value.daily_limit); setBreakMinutes(value.break_minutes); setSaved(true); });
   }
 
   async function addDayOff(event: FormEvent) {
@@ -70,6 +72,11 @@ export default function AvailabilityPage() {
             <section className="panel">
               <div className="panelHeader"><h2>Study hours per weekday</h2><span className="muted">{weekly} h per week</span></div>
               <form onSubmit={saveHours}>
+                <div className="weekdayGrid">
+                  <label>Maximum study hours per day<input type="number" min={1} max={12} value={dailyLimit} onChange={(e) => { setDailyLimit(Math.min(12, Math.max(1, Number(e.target.value) || 1))); setSaved(false); }} /></label>
+                  <label>Break between study hours (minutes)<input type="number" min={0} max={60} step={5} value={breakMinutes} onChange={(e) => { setBreakMinutes(Math.min(60, Math.max(0, Number(e.target.value) || 0))); setSaved(false); }} /></label>
+                </div>
+                <p className="muted">The daily maximum caps each weekday’s hours. Breaks are shown as protected time between hourly study blocks; the planner schedules study by day, not by clock time.</p>
                 <div className="weekdayGrid">
                   {WEEKDAYS.map((name, index) => (
                     <label key={name}>

@@ -12,7 +12,7 @@ const NEW = "__new";
 const KEEP = "__keep";
 
 /** `course`: a course id, NEW (type a new course name) or KEEP (an exam that is not linked to a course). */
-type Draft = { course: string; newCourse: string; exam_date: string; difficulty: number };
+type Draft = { course: string; newCourse: string; exam_date: string; difficulty: number; importance: number };
 
 function courseFields(d: Draft) {
   if (d.course === NEW) return { new_course: d.newCourse };
@@ -46,9 +46,9 @@ export default function ExamsPage() {
   const add = useAction();
   const list = useAction();
   const [courses, setCourses] = useState<Course[] | null>(null);
-  const [draft, setDraft] = useState<Draft>({ course: "", newCourse: "", exam_date: "", difficulty: 3 });
+  const [draft, setDraft] = useState<Draft>({ course: "", newCourse: "", exam_date: "", difficulty: 3, importance: 3 });
   const [editing, setEditing] = useState<string | null>(null);
-  const [edit, setEdit] = useState<Draft>({ course: KEEP, newCourse: "", exam_date: "", difficulty: 3 });
+  const [edit, setEdit] = useState<Draft>({ course: KEEP, newCourse: "", exam_date: "", difficulty: 3, importance: 3 });
   const today = localToday();
   const reload = () => api<StudyPlan>(`/api/planner/plan?today=${today}`);
   const loadCourses = () => api<Course[]>("/api/courses").then(setCourses);
@@ -65,17 +65,17 @@ export default function ExamsPage() {
     const ok = await add.run(async () => {
       await api<Exam>(`/api/planner/exams?today=${today}`, {
         method: "POST",
-        body: JSON.stringify({ ...courseFields(shownDraft), exam_date: draft.exam_date, difficulty: draft.difficulty }),
+        body: JSON.stringify({ ...courseFields(shownDraft), exam_date: draft.exam_date, difficulty: draft.difficulty, importance: draft.importance }),
       });
       await loadCourses();
       return reload();
     }, setPlan);
-    if (ok) setDraft({ course: "", newCourse: "", exam_date: "", difficulty: 3 });
+    if (ok) setDraft({ course: "", newCourse: "", exam_date: "", difficulty: 3, importance: 3 });
   }
 
   function startEdit(exam: Exam) {
     setEditing(exam.id);
-    setEdit({ course: exam.course_id ?? KEEP, newCourse: "", exam_date: exam.exam_date, difficulty: exam.difficulty });
+    setEdit({ course: exam.course_id ?? KEEP, newCourse: "", exam_date: exam.exam_date, difficulty: exam.difficulty, importance: exam.importance });
   }
 
   async function saveEdit(exam: Exam) {
@@ -83,7 +83,7 @@ export default function ExamsPage() {
       const course = edit.course === exam.course_id ? {} : courseFields(edit);
       await api<Exam>(`/api/planner/exams/${exam.id}?today=${today}`, {
         method: "PATCH",
-        body: JSON.stringify({ ...course, exam_date: edit.exam_date, difficulty: edit.difficulty }),
+        body: JSON.stringify({ ...course, exam_date: edit.exam_date, difficulty: edit.difficulty, importance: edit.importance }),
       });
       await loadCourses();
       return reload();
@@ -131,6 +131,12 @@ export default function ExamsPage() {
                     {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{DIFFICULTY[level]}</option>)}
                   </select>
                 </label>
+                <label>
+                  Importance
+                  <select value={draft.importance} onChange={(e) => setDraft({ ...draft, importance: Number(e.target.value) })}>
+                    {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level} · {level < 3 ? "Low" : level === 3 ? "Normal" : level === 4 ? "High" : "Critical"}</option>)}
+                  </select>
+                </label>
                 <button type="submit" disabled={add.busy}>Add exam</button>
               </form>
               {add.error && <p className="error" role="alert">{add.error}</p>}
@@ -154,6 +160,9 @@ export default function ExamsPage() {
                       <select aria-label="Difficulty" value={edit.difficulty} onChange={(e) => setEdit({ ...edit, difficulty: Number(e.target.value) })}>
                         {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{DIFFICULTY[level]}</option>)}
                       </select>
+                      <select aria-label="Importance" value={edit.importance} onChange={(e) => setEdit({ ...edit, importance: Number(e.target.value) })}>
+                        {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level} · Importance</option>)}
+                      </select>
                       <div className="rowActions">
                         <button type="button" disabled={list.busy} onClick={() => saveEdit(exam)}>Save</button>
                         <button type="button" className="secondary" onClick={() => setEditing(null)}>Cancel</button>
@@ -167,6 +176,7 @@ export default function ExamsPage() {
                       <span className="difficulty" title={`Difficulty ${exam.difficulty} of 5`} aria-label={`Difficulty ${exam.difficulty} of 5`}>
                         {"●".repeat(exam.difficulty)}<i>{"●".repeat(5 - exam.difficulty)}</i>
                       </span>
+                      <span className="muted">Importance {exam.importance}/5</span>
                       <span className="muted">{exam.done_hours} / {exam.target_hours} h studied</span>
                       <div className="rowActions">
                         <button type="button" className="linkButton" disabled={list.busy} onClick={() => startEdit(exam)}>Edit</button>
