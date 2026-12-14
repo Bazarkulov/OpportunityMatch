@@ -126,7 +126,9 @@ def test_edit_exam_marks_plan_outdated_and_drops_sessions_after_new_date(client)
 
 def test_weekly_availability_is_used_by_the_plan(client):
     headers = register(client)
-    assert client.get("/api/planner/availability", headers=headers).json() == {"weekday_hours": [6] * 7, "days_off": []}
+    assert client.get("/api/planner/availability", headers=headers).json() == {
+        "weekday_hours": [6] * 7, "days_off": [], "daily_limit": 6, "break_minutes": 10,
+    }
     add_exam(client, headers, "Math", days=8, difficulty=5)
     client.post("/api/planner/plan", headers=headers, json={})
 

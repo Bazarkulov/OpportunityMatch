@@ -112,7 +112,7 @@ def build_plan(exams: list[ExamInput], today: date, daily_hours: int = DEFAULT_D
         if missing:
             plan.unscheduled[exam.id] = missing
         scheduled_or_done = done_hours[exam.id] + sum(placed.values())
-        if exam.exam_date - today <= 7 and target and scheduled_or_done / target < 0.6:
+        if (exam.exam_date - today).days <= 7 and target and scheduled_or_done / target < 0.6:
             plan.recommendations[exam.id] = max(1, target - scheduled_or_done)
     plan.sessions.sort(key=lambda s: (s.day, s.exam_id))
     return plan
