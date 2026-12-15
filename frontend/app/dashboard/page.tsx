@@ -1,5 +1,5 @@
 "use client";
-import { CSSProperties, useEffect, useState } from "react";
+import { CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
@@ -29,12 +29,8 @@ export default function DashboardPage() {
   return (
     <>
       <Nav />
-      <main className="page">
-        <div className="pageTitle">
-          <span className="eyebrow">Home</span>
-          <h1>Your student life at a glance.</h1>
-          <p>Today&rsquo;s study sessions, what you qualify for, what closes soon, and what would make your matches more certain.</p>
-        </div>
+      <main className="page home">
+        <HomeHero upcoming={upcoming} study={study} />
 
         {error && <div className="empty"><h2>Could not load your dashboard</h2><p>{error}</p><button onClick={() => window.location.reload()}>Try again</button></div>}
         {!data && !error && <p>Loading your dashboard…</p>}
@@ -53,10 +49,10 @@ export default function DashboardPage() {
         {data && data.profile.has_profile && (
           <>
             <section className="summaryRow" aria-label="Summary">
-              <Link className="summaryCard" href="/feed"><span className="label">Eligible</span><strong>{data.counts.eligible}</strong></Link>
-              <Link className="summaryCard" href="/feed"><span className="label">Eligibility uncertain</span><strong>{data.counts.uncertain}</strong></Link>
-              <div className="summaryCard"><span className="label">Closing in {data.closing_soon_days} days</span><strong>{data.counts.closing_soon}</strong></div>
-              <Link className="summaryCard" href="/saved"><span className="label">Saved</span><strong>{data.counts.saved}</strong></Link>
+              <Link className="summaryCard" href="/feed"><span className="label">Eligible</span><strong><CountUp value={data.counts.eligible} /></strong></Link>
+              <Link className="summaryCard" href="/feed"><span className="label">Eligibility uncertain</span><strong><CountUp value={data.counts.uncertain} /></strong></Link>
+              <div className="summaryCard"><span className="label">Closing in {data.closing_soon_days} days</span><strong><CountUp value={data.counts.closing_soon} /></strong></div>
+              <Link className="summaryCard" href="/saved"><span className="label">Saved</span><strong><CountUp value={data.counts.saved} /></strong></Link>
             </section>
 
             <section className="panel">
@@ -190,4 +186,102 @@ function ComingUp({ items }: { items: CalendarItem[] }) {
       )}
     </section>
   );
+}
+
+// --- Home hero -------------------------------------------------------------------------------------
+
+const noSubscribe = () => () => {};
+
+/** The visitor's local hour and date. Null while prerendering, so the static HTML never shows the build time. */
+function useClientNow() {
+  const hour = useSyncExternalStore(noSubscribe, () => new Date().getHours(), () => null);
+  const today = useSyncExternalStore(noSubscribe, localToday, () => null);
+  return { hour, today };
+}
+
+function greetingFor(hour: number | null): string {
+  if (hour === null) return "Welcome back";
+  if (hour < 5) return "Working late";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** Greeting, a one-line summary of today, quick actions and a ring with today's progress. */
+function HomeHero({ upcoming, study }: { upcoming: CalendarItem[] | null; study: StudyPlan | null }) {
+  const { hour, today } = useClientNow();
+  const todays = (upcoming ?? []).filter((i) => i.day === today && i.kind !== "day_off");
+  const done = todays.filter((i) => i.done).length;
+  const sessions = todays.filter((i) => i.kind === "study").length;
+  const tasks = todays.filter((i) => i.kind === "task").length;
+  const nextExam = study?.exams.find((e) => e.days_left >= 0);
+
+  const parts: string[] = [];
+  if (sessions) parts.push(plural(sessions, "study session"));
+  if (tasks) parts.push(plural(tasks, "task"));
+  let summary = upcoming === null
+    ? "Your study plan, tasks, deadlines and opportunities in one place."
+    : parts.length ? `Today: ${parts.join(" and ")}.` : "Nothing planned for today, a good day to get ahead.";
+  if (nextExam) summary += ` Next exam: ${nextExam.subject}, ${examCountdown(nextExam.days_left).toLowerCase()}.`;
+
+  return (
+    <section className="homeHero" aria-label="Today">
+      <div className="heroAurora" aria-hidden="true"><span /><span /><span /></div>
+      <div className="heroText">
+        <span className="eyebrow">{today ? `Home · ${new Date(`${today}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}` : "Home"}</span>
+        <h1><span className="heroGreeting">{greetingFor(hour)}</span>.</h1>
+        <p>{summary}</p>
+        <div className="heroActions">
+          <Link className="button" href="/todo">+ Add a task</Link>
+          <Link className="button secondary" href="/planner">Study plan</Link>
+          <Link className="button secondary" href="/feed">Find opportunities</Link>
+        </div>
+      </div>
+      {upcoming !== null && todays.length > 0 && <TodayRing done={done} total={todays.length} />}
+    </section>
+  );
+}
+
+const RING = 2 * Math.PI * 52;
+
+/** A ring that draws itself to the share of today's items that are done. */
+function TodayRing({ done, total }: { done: number; total: number }) {
+  const offset = RING * (1 - done / total);
+  return (
+    <div className="todayRing" role="img" aria-label={`${done} of ${total} things done today`}>
+      <svg viewBox="0 0 120 120" width="148" height="148">
+        <defs>
+          <linearGradient id="ringGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--primary-bright)" />
+            <stop offset="100%" stopColor="var(--accent)" />
+          </linearGradient>
+        </defs>
+        <circle className="ringTrack" cx="60" cy="60" r="52" />
+        <circle className="ringValue" cx="60" cy="60" r="52" strokeDasharray={RING}
+                style={{ strokeDashoffset: offset, "--full": RING } as CSSProperties} />
+      </svg>
+      <div className="ringLabel"><strong>{done}/{total}</strong><span>done today</span></div>
+    </div>
+  );
+}
+
+/** Counts up from 0 to `value` when it first appears (skipped when the visitor prefers reduced motion). */
+function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = performance.now();
+    const duration = 900;
+    let frame = requestAnimationFrame(function step(now) {
+      const t = reduce ? 1 : Math.min(1, (now - start) / duration);
+      setShown(Math.round(value * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{shown}</>;
 }
