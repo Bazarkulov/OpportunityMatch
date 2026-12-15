@@ -2,6 +2,7 @@
 import { CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import HeroConstellation from "@/components/HeroConstellation";
 import Icon from "@/components/Icon";
 import Nav from "@/components/Nav";
 import OpportunityCard from "@/components/OpportunityCard";
@@ -231,6 +232,7 @@ function HomeHero({ upcoming, study }: { upcoming: CalendarItem[] | null; study:
   return (
     <section className="homeHero" aria-label="Today">
       <div className="heroAurora" aria-hidden="true"><span /><span /><span /></div>
+      <HeroConstellation />
       <div className="heroText">
         <span className="eyebrow">{today ? `Home · ${new Date(`${today}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}` : "Home"}</span>
         <h1><span className="heroGreeting">{greetingFor(hour)}</span>.</h1>
@@ -248,11 +250,26 @@ function HomeHero({ upcoming, study }: { upcoming: CalendarItem[] | null; study:
 
 const RING = 2 * Math.PI * 52;
 
+/** One icon per module circles the ring: study, exams, tasks and applications. */
+const ORBIT = [
+  { icon: "study", color: "var(--c-study)" },
+  { icon: "exam", color: "var(--c-exam)" },
+  { icon: "assignment", color: "var(--c-assignment)" },
+  { icon: "application", color: "var(--c-application)" },
+];
+
 /** A ring that draws itself to the share of today's items that are done. */
 function TodayRing({ done, total }: { done: number; total: number }) {
   const offset = RING * (1 - done / total);
   return (
     <div className="todayRing" role="img" aria-label={`${done} of ${total} things done today`}>
+      <div className="ringOrbit" aria-hidden="true">
+        {ORBIT.map(({ icon, color }, i) => (
+          <span key={icon} style={{ "--a": `${i * 90}deg`, "--c": color } as CSSProperties}>
+            <Icon name={icon} size={15} />
+          </span>
+        ))}
+      </div>
       <svg viewBox="0 0 120 120" width="148" height="148">
         <defs>
           <linearGradient id="ringGradient" x1="0" y1="0" x2="1" y2="1">
