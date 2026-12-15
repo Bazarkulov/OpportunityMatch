@@ -1,8 +1,35 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { CSSProperties, FormEvent, Fragment, PointerEvent as ReactPointerEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
+import HeroConstellation from "@/components/HeroConstellation";
+
+// The headline appears word by word; the two module words get the moving gradient.
+const HEADLINE = ["Find", "opportunities", "and", "plan", "your", "exams", "in", "one", "place."];
+const GLOW = new Set(["opportunities", "exams"]);
+
+const FEATURES = [
+  { title: "Eligibility", text: "See what qualifies and what remains uncertain." },
+  { title: "Relevance", text: "Weighted ranking based on skills, interests, and fit." },
+  { title: "Study planner", text: "Exam dates and difficulty become a daily study schedule." },
+];
+
+// Feature cards lean toward the pointer and a soft light follows it.
+function tilt(e: ReactPointerEvent<HTMLDivElement>) {
+  const card = e.currentTarget;
+  const box = card.getBoundingClientRect();
+  const x = (e.clientX - box.left) / box.width;
+  const y = (e.clientY - box.top) / box.height;
+  card.style.setProperty("--mx", `${x * 100}%`);
+  card.style.setProperty("--my", `${y * 100}%`);
+  card.style.setProperty("--rx", `${(0.5 - y) * 10}deg`);
+  card.style.setProperty("--ry", `${(x - 0.5) * 12}deg`);
+}
+
+function untilt(e: ReactPointerEvent<HTMLDivElement>) {
+  for (const name of ["--mx", "--my", "--rx", "--ry"]) e.currentTarget.style.removeProperty(name);
+}
 
 export default function Login() {
   const router = useRouter();
@@ -38,32 +65,34 @@ export default function Login() {
   return (
     <main className="authPage">
       <ThemeToggle className="floating" />
+      <div className="authAurora" aria-hidden="true"><span /><span /><span /></div>
+      <HeroConstellation tone="night" />
       <section className="hero">
         <span className="eyebrow">StudentHub · your student life, organized</span>
-        <h1>Find opportunities and plan your exams in one place.</h1>
+        <h1 className="authHeadline">
+          {HEADLINE.map((word, i) => (
+            <Fragment key={word}>
+              <span className={GLOW.has(word) ? "word glow" : "word"} style={{ "--i": i } as CSSProperties}>{word}</span>{" "}
+            </Fragment>
+          ))}
+        </h1>
         <p>
           StudentHub ranks real internships and scholarships around your profile, and ExamSprint turns your exam dates into a day-by-day study plan.
         </p>
 
         <div className="featureList" aria-label="StudentHub modules">
-          <div className="feature">
-            <strong>Eligibility</strong>
-            <span>See what qualifies and what remains uncertain.</span>
-          </div>
-          <div className="feature">
-            <strong>Relevance</strong>
-            <span>Weighted ranking based on skills, interests, and fit.</span>
-          </div>
-          <div className="feature">
-            <strong>Study planner</strong>
-            <span>Exam dates and difficulty become a daily study schedule.</span>
-          </div>
+          {FEATURES.map((feature) => (
+            <div className="feature" key={feature.title} onPointerMove={tilt} onPointerLeave={untilt}>
+              <strong>{feature.title}</strong>
+              <span>{feature.text}</span>
+            </div>
+          ))}
         </div>
       </section>
 
       <form className="authCard" onSubmit={submit}>
-        <h2>{register ? "Create your account" : "Welcome back"}</h2>
-        <p className="authSub">{register ? "Free, and it takes a minute." : "Log in to see your calendar, plan and matches."}</p>
+        <h2 key={register ? "h-register" : "h-login"} className="swapIn">{register ? "Create your account" : "Welcome back"}</h2>
+        <p key={register ? "s-register" : "s-login"} className="authSub swapIn">{register ? "Free, and it takes a minute." : "Log in to see your calendar, plan and matches."}</p>
 
         <label>
           Email
@@ -90,7 +119,7 @@ export default function Login() {
           </ol>
         )}
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         <div className="actions">
           <button type="submit" disabled={busy}>

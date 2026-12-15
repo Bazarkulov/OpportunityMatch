@@ -13,7 +13,7 @@ const MAX_SPEED = 1.6;
  * move away from the pointer and burst outward on a click. It fills its parent, which should be
  * `position: relative`. Paused while off screen or in a hidden tab; one still frame for reduced motion.
  */
-export default function HeroConstellation() {
+export default function HeroConstellation({ tone = "theme" }: { tone?: "theme" | "night" }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -27,8 +27,11 @@ export default function HeroConstellation() {
     let dark = false;
     const readTheme = () => {
       const css = getComputedStyle(document.documentElement);
-      colors = [css.getPropertyValue("--primary-bright").trim(), css.getPropertyValue("--accent").trim(), "#a35cf0"];
-      dark = document.documentElement.dataset.theme === "dark";
+      // "night" is for an always-dark background such as the login page: light dots in both themes.
+      colors = tone === "night"
+        ? ["#c9c2ff", "#ffb29e", "#ffffff"]
+        : [css.getPropertyValue("--primary-bright").trim(), css.getPropertyValue("--accent").trim(), "#a35cf0"];
+      dark = tone === "night" || document.documentElement.dataset.theme === "dark";
     };
     readTheme();
 
@@ -141,7 +144,8 @@ export default function HeroConstellation() {
     const onMove = (e: PointerEvent) => { Object.assign(pointer, local(e), { active: true }); };
     const onLeave = () => { pointer.active = false; };
     const onDown = (e: PointerEvent) => {
-      if ((e.target as HTMLElement).closest("a, button")) return; // let buttons work normally
+      // Let links, buttons and form fields work normally.
+      if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label, form")) return;
       const { x, y } = local(e);
       ripples.push({ x, y, age: 0 });
       for (const dot of dots) {
@@ -166,7 +170,7 @@ export default function HeroConstellation() {
       host.removeEventListener("pointerleave", onLeave);
       host.removeEventListener("pointerdown", onDown);
     };
-  }, []);
+  }, [tone]);
 
   return <canvas ref={canvasRef} className="heroConstellation" aria-hidden="true" />;
 }

@@ -2357,3 +2357,128 @@ nav button.themeToggle:hover, .themeToggle:hover { color: var(--primary-ink); ba
   .heroAurora span, .heroGreeting, .ringValue, .home > *, .home .bar i, .ringOrbit, .ringOrbit span svg { animation: none !important; }
   .home .summaryCard::after { display: none; }
 }
+
+/* ============================================================================================== */
+/* Login: moving background, word-by-word headline, tilting feature cards, glowing form           */
+/* ============================================================================================== */
+
+.authPage { position: relative; isolation: isolate; overflow: hidden; }
+
+.authAurora { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.authAurora span {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.35;
+  animation: auroraDrift 18s ease-in-out infinite alternate;
+}
+.authAurora span:nth-child(1) { background: #5b4bff; top: -240px; left: -160px; }
+.authAurora span:nth-child(2) { background: #ff7a59; top: 10%; right: -220px; opacity: 0.3; animation-duration: 21s; animation-delay: -7s; }
+.authAurora span:nth-child(3) { background: #a35cf0; bottom: -280px; left: 30%; opacity: 0.3; animation-duration: 24s; animation-delay: -12s; }
+
+/* Headline: each word rises out of a blur; "opportunities" and "exams" carry a moving gradient. */
+.authHeadline .word {
+  display: inline-block;
+  animation: wordIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) calc(0.15s + var(--i) * 0.07s) both;
+}
+.authHeadline .glow {
+  background: linear-gradient(90deg, #ffb29e 0%, #ffffff 30%, #c9c2ff 60%, #ffb29e 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    wordIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) calc(0.15s + var(--i) * 0.07s) both,
+    greetingShine 6s ease-in-out 1s infinite alternate;
+}
+@keyframes wordIn {
+  from { opacity: 0; transform: translateY(0.45em) rotate(3deg); filter: blur(8px); }
+}
+
+.authPage .hero .eyebrow { animation: riseIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.authPage .hero p { animation: riseIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.8s both; }
+
+/* Feature cards: rise in, then float; they lean toward the pointer and a light follows it. */
+.authPage .feature {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(6px);
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+  animation:
+    featureIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both,
+    featureFloat 6s ease-in-out calc(var(--d) + 0.8s) infinite;
+}
+.authPage .feature:nth-child(1) { --d: 1s; }
+.authPage .feature:nth-child(2) { --d: 1.12s; }
+.authPage .feature:nth-child(3) { --d: 1.24s; }
+.authPage .feature::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 178, 158, 0.4), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.authPage .feature:hover { border-color: rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.12); }
+.authPage .feature:hover::before { opacity: 1; }
+.authPage .feature > * { position: relative; }
+@keyframes featureIn { from { opacity: 0; translate: 0 26px; } }
+@keyframes featureFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+
+/* Form card: slides in, with a light running around its border. */
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.authPage .authCard {
+  position: relative;
+  box-shadow: 0 30px 80px rgba(10, 6, 50, 0.45);
+  animation: cardIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+}
+.authPage .authCard::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--spin), transparent 0 55%, #ff7a59 72%, #8f83ff 86%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spinBorder 5s linear infinite;
+  pointer-events: none;
+}
+.authPage .authCard h2 { line-height: 1.1; }
+@keyframes cardIn { from { opacity: 0; transform: translateX(48px) scale(0.97); filter: blur(8px); } }
+@keyframes spinBorder { to { --spin: 360deg; } }
+
+/* Switching between log in and register; error shake; a light sweeping across the submit button. */
+.swapIn { animation: swapIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes swapIn { from { opacity: 0; transform: translateY(8px); } }
+.authCard .nextSteps li { animation: riseIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.authCard .nextSteps li:nth-child(2) { animation-delay: 0.08s; }
+.authCard .nextSteps li:nth-child(3) { animation-delay: 0.16s; }
+.authCard .error { animation: shake 0.45s ease both; }
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.authCard button[type="submit"] { position: relative; overflow: hidden; }
+.authCard button[type="submit"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: sheen 4s ease-in-out 1.6s infinite;
+  pointer-events: none;
+}
+@keyframes sheen { 0% { transform: translateX(-120%); } 35%, 100% { transform: translateX(120%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .authAurora span, .authHeadline .word, .authPage .hero .eyebrow, .authPage .hero p, .authPage .feature,
+  .authPage .authCard, .authPage .authCard::before, .swapIn, .authCard .nextSteps li, .authCard .error { animation: none !important; }
+  .authPage .feature { transform: none; }
+  .authCard button[type="submit"]::after { display: none; }
+}
