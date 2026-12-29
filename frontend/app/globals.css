@@ -2098,12 +2098,70 @@ input:disabled { background: var(--surface-2); color: var(--faint); }
 .skillChips.mini { gap: 5px; }
 .skillChips.mini span { padding: 2px 9px; font-size: 0.76rem; }
 
-.oppCard .matchDetails { margin-top: 0; padding-top: 0; border-top: 0; }
-.oppCard .matchDetails summary { font-size: 0.9rem; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
-.oppCard .matchDetails summary::-webkit-details-marker { display: none; }
-.oppCard .matchDetails summary::after { content: "▾"; font-size: 0.8rem; transition: transform 0.2s ease; }
-.oppCard .matchDetails[open] summary::after { transform: rotate(180deg); }
-.oppCard .matchDetails[open] { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); }
+/* "Why this match?" opens a pop-up (OpportunityCard.tsx), so the card keeps its size. */
+.whyMatch {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--primary-ink);
+  font-size: 0.9rem;
+}
+.whyMatch:hover { background: none; box-shadow: none; transform: none; text-decoration: underline; text-underline-offset: 3px; }
+.whyMatch .icon { transition: transform 0.2s ease; }
+.whyMatch:hover .icon { transform: translateX(3px); }
+
+.matchDialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(86vh, 780px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 40px 120px rgba(10, 6, 50, 0.35);
+  overflow: hidden;
+}
+.matchDialog[open] { animation: dialogIn 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.matchDialog::backdrop { background: rgba(14, 10, 50, 0.5); backdrop-filter: blur(4px); animation: backdropIn 0.28s ease; }
+html:has(.matchDialog[open]) { overflow: hidden; }
+@keyframes dialogIn { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+@keyframes backdropIn { from { opacity: 0; } }
+
+.matchDialogBody { max-height: inherit; overflow-y: auto; padding: 24px; display: grid; gap: 20px; }
+.matchDialogHead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.matchDialogHead h3 { margin: 2px 0 4px; font-size: 1.25rem; line-height: 1.2; letter-spacing: -0.01em; }
+.matchDialogHead .organization { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.matchDialogHead .eyebrowSmall { margin: 0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary-ink); }
+.matchDialogScore { display: flex; gap: 16px; align-items: flex-start; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.matchDialogScore .explanationIntro { margin-top: 8px; }
+.matchDialog section h4 { margin: 0 0 4px; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.matchDialog .missingLine { margin-top: 0; }
+.matchDialog .eligList { margin-top: 6px; padding-top: 0; border-top: 0; }
+.matchDialog[open] .bar i { transform-origin: left center; animation: barGrow 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
+.matchDialogFoot {
+  position: sticky;
+  bottom: -24px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0 -24px -24px;
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+.matchDialogFoot .button { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 520px) {
+  .matchDialogBody { padding: 18px; }
+  .matchDialogFoot { flex-direction: column-reverse; bottom: -18px; margin: 0 -18px -18px; padding: 12px 18px 16px; }
+  .matchDialogFoot > * { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .matchDialog[open], .matchDialog::backdrop, .matchDialog[open] .bar i { animation: none; }
+}
 .explanationIntro { margin: 10px 0 0; color: var(--ink-soft); font-size: 0.88rem; line-height: 1.55; }
 .oppCard .component { margin-top: 10px; }
 .oppCard .component > div:first-child { font-size: 0.8rem; margin-bottom: 4px; }

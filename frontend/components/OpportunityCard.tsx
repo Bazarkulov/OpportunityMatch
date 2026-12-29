@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { CSSProperties, useState } from "react";
+import { CSSProperties, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { api, EligibilityStatus, errorMessage, Opportunity, Recommendation } from "@/lib/api";
 import { deadlineLabel, isClosingSoon } from "@/lib/format";
@@ -47,6 +47,7 @@ export default function OpportunityCard({
   const [saved, setSaved] = useState(item.opportunity.saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const opportunity = item.opportunity;
   const { status, passed, failed, unknown } = item.eligibility;
   const score = Math.round(item.match.overall_score);
@@ -121,34 +122,77 @@ export default function OpportunityCard({
         </div>
       </div>
 
-      <details className="matchDetails">
-        <summary>Why this match?</summary>
-        <p className="explanationIntro">{item.match.explanation}</p>
-        {item.match.components.map((component) => (
-          <div className="component" key={component.name}>
+      <button type="button" className="whyMatch" onClick={() => dialogRef.current?.showModal()}>
+        Why this match? <Icon name="arrowRight" size={14} />
+      </button>
+
+      {/* The breakdown opens in a pop-up so the card (and its row) keep their size. */}
+      <dialog
+        ref={dialogRef}
+        className="matchDialog"
+        aria-labelledby={`why-${opportunity.id}`}
+        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+      >
+        <div className="matchDialogBody">
+          <div className="matchDialogHead">
+            <div className="orgTile small" aria-hidden="true">{orgInitial(opportunity.organization)}</div>
             <div>
-              <span>{component.name.replaceAll("_", " ")}</span>
-              <b>{Math.round(component.score)}%</b>
+              <p className="eyebrowSmall">Why this match?</p>
+              <h3 id={`why-${opportunity.id}`}>{opportunity.title}</h3>
+              <p className="organization">{opportunity.organization}</p>
             </div>
-            <div className="bar"><i style={{ width: `${component.score}%` }} /></div>
+            <button type="button" className="iconButton" onClick={() => dialogRef.current?.close()} aria-label="Close">
+              <Icon name="close" size={18} />
+            </button>
           </div>
-        ))}
-        {item.match.missing_preferred_characteristics.length > 0 && (
-          <div className="missingLine">
-            <strong>Missing from your profile</strong>
-            <div className="skillChips mini">
-              {item.match.missing_preferred_characteristics.map((value) => <span key={value}>{value}</span>)}
+
+          <div className="matchDialogScore">
+            <MiniRing score={score} />
+            <div>
+              <span className={`statusPill ${status}`}><i />{STATUS_TEXT[status]}</span>
+              <p className="explanationIntro">{item.match.explanation}</p>
             </div>
           </div>
-        )}
-        {(passed.length > 0 || failed.length > 0 || unknown.length > 0) && (
-          <ul className="eligList">
-            {passed.map((reason) => <li className="check" key={reason}>✓ {reason}</li>)}
-            {failed.map((reason) => <li className="failedLine" key={reason}>× {reason}</li>)}
-            {unknown.map((reason) => <li className="unknownLine" key={reason}>? {reason}</li>)}
-          </ul>
-        )}
-      </details>
+
+          <section>
+            <h4>Score breakdown</h4>
+            {item.match.components.map((component) => (
+              <div className="component" key={component.name}>
+                <div>
+                  <span>{component.name.replaceAll("_", " ")}</span>
+                  <b>{Math.round(component.score)}%</b>
+                </div>
+                <div className="bar"><i style={{ width: `${component.score}%` }} /></div>
+              </div>
+            ))}
+          </section>
+
+          {item.match.missing_preferred_characteristics.length > 0 && (
+            <section className="missingLine">
+              <h4>Missing from your profile</h4>
+              <div className="skillChips mini">
+                {item.match.missing_preferred_characteristics.map((value) => <span key={value}>{value}</span>)}
+              </div>
+            </section>
+          )}
+
+          {(passed.length > 0 || failed.length > 0 || unknown.length > 0) && (
+            <section>
+              <h4>Eligibility</h4>
+              <ul className="eligList">
+                {passed.map((reason) => <li className="check" key={reason}>✓ {reason}</li>)}
+                {failed.map((reason) => <li className="failedLine" key={reason}>× {reason}</li>)}
+                {unknown.map((reason) => <li className="unknownLine" key={reason}>? {reason}</li>)}
+              </ul>
+            </section>
+          )}
+
+          <div className="matchDialogFoot">
+            <button type="button" className="secondary" onClick={() => dialogRef.current?.close()}>Close</button>
+            <Link className="button" href={href}>View details <Icon name="arrowRight" size={16} /></Link>
+          </div>
+        </div>
+      </dialog>
 
       {error && <p className="error" role="alert">{error}</p>}
 
